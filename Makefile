@@ -41,13 +41,14 @@ JOBS ?= $(shell read -r quota period </sys/fs/cgroup/cpu.max 2>/dev/null && [ "$
 	&& echo $$(( (quota + period - 1) / period )) || nproc)
 
 .PHONY: test-commit test-fast test-integration hooks lint-scripts lint-yaml \
-	lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter dropped-metrics secrets commit-messages diff-comment promotion-record \
-	commit-checks clean-out $(TEST_SCRIPTS:%=run/%) $(CLUSTERS:%=render/%) $(CLUSTERS:%=app-finalizers/%) $(CLUSTERS:%=schemas/%) $(CLUSTERS:%=node-exporter/%)
+	lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log dropped-metrics secrets commit-messages diff-comment promotion-record \
+	commit-checks clean-out $(TEST_SCRIPTS:%=run/%) $(CLUSTERS:%=render/%) $(CLUSTERS:%=app-finalizers/%) $(CLUSTERS:%=schemas/%) $(CLUSTERS:%=node-exporter/%) \
+	$(CLUSTERS:%=traefik-access-log/%)
 
 test-commit:
 	$(MAKE) --jobs=$(JOBS) --output-sync=target --no-print-directory commit-checks
 
-commit-checks: test-fast lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter dropped-metrics commit-messages boot-renders-check
+commit-checks: test-fast lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log dropped-metrics commit-messages boot-renders-check
 
 test-fast: lint-scripts lint-yaml secrets
 
@@ -105,6 +106,22 @@ node-exporter: $(CLUSTERS:%=node-exporter/%)
 $(CLUSTERS:%=node-exporter/%): node-exporter/%: render/%
 	grep -A1 '^ *tolerations:' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml | grep -q 'operator: Exists'
 	$(if $(filter $*,$(NODE_EXPORTER_SELINUX_OFF)), 		! grep -q 'seLinuxOptions' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml, 		grep -A1 'seLinuxOptions:' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml | grep -q 'type: node_exporter.process')
+
+# The Traefik access log is on in every example cluster except azure-acme,
+# which turns it off. When it is on, headers and query parameters are dropped.
+TRAEFIK_ACCESS_LOG_OFF = azure-acme
+TRAEFIK_ACCESS_LOG_ARGS = accesslog=true accesslog.format=json \
+	accesslog.fields.headers.defaultmode=drop accesslog.fields.headers.names.User-Agent=keep \
+	accesslog.fields.queryparameters.defaultmode=drop
+traefik-access-log: $(CLUSTERS:%=traefik-access-log/%)
+
+$(CLUSTERS:%=traefik-access-log/%): traefik-access-log/%: render/%
+	$(if $(filter $*,$(TRAEFIK_ACCESS_LOG_OFF)), \
+		! grep -q -- '--accesslog' out/head/$*/traefik/DaemonSet_apps_traefik_traefik.yaml, \
+		for arg in $(TRAEFIK_ACCESS_LOG_ARGS); do \
+			sed 's/^ *//' out/head/$*/traefik/DaemonSet_apps_traefik_traefik.yaml | grep -qxF -- "- --$$arg" \
+				|| { echo "missing --$$arg in $*"; exit 1; }; \
+		done)
 
 dropped-metrics: render/kind
 	tests/check-dropped-metrics.py out/head

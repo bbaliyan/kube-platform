@@ -45,6 +45,19 @@ spec:
         api:
           dashboard: true
 
+{{- if .Values.traefikAccessLog }}
+        # Headers (dropped by default) and query parameters can carry secrets.
+        accessLog:
+          enabled: true
+          format: json
+          fields:
+            headers:
+              names:
+                User-Agent: keep
+            queryParameters:
+              defaultMode: drop
+{{- end }}
+
         additionalArguments:
           - "--providers.kubernetescrd.allowCrossNamespace=true"
 

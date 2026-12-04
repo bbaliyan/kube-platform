@@ -1,6 +1,6 @@
 # A minimal cluster: Let's Encrypt (ACME) certificates, repo credentials from
-# Azure Key Vault, Hubble off, and no storage provisioner. Covers the branches
-# the other example clusters leave off.
+# Azure Key Vault, Hubble off, no Traefik access log and no storage
+# provisioner. Covers the branches the other example clusters leave off.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -40,6 +40,8 @@ spec:
             value: "repo-cred"
           - name: repoCredsUrlPrefix
             value: "git@github.com:example/"
+          - name: traefikAccessLog
+            value: "false"
     - repoURL: https://github.com/bbaliyan/kube-platform.git
       targetRevision: stable
       ref: values
