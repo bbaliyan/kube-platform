@@ -57,6 +57,10 @@ rustfsSecretStoreName: ""        # a (Cluster)SecretStore that holds the root ke
 rustfsSecretStoreKind: ClusterSecretStore
 rustfsCredentialsRemoteKey: ""   # one entry with the properties access-key and secret-key
 rustfsBuckets: []                # e.g. [{name: substrate-snapshots}]; see the README before you set it
+# One JSON line per request on Traefik's stdout, which the log collector ships.
+# On by default: an ingress failure is only visible in a log that was already
+# on when it happened. Set false to save log volume on a cluster with heavy traffic.
+traefikAccessLog: true
 traefikExtraConfig: {}          # traefikExtraConfig.ports entries are merged into traefik's ports block (web/websecure are always present)
 
 # argocd-application-controller's memory limit; empty keeps the 2Gi of

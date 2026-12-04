@@ -50,6 +50,15 @@ browsers).
 - An HTTP client that follows the redirect has already sent its first request in
   clear text. Use `https://` in scripts and tools.
 
+### Traefik access log
+
+Traefik writes one JSON line per request to its stdout, and the log collector
+ships it with the other pod logs. Headers and query parameters are dropped,
+because they carry the Authorization header, webhook tokens and OAuth codes.
+Only the `User-Agent` header is kept. The path stays, so a token in the path
+of a URL reaches the log. Set `traefikAccessLog: false` to turn the
+log off.
+
 \* `certMode: acme` uses Let's Encrypt (or any ACME CA, `acmeServer`) with
 Cloudflare DNS-01. Set `acmeEmail`, and either `acmeCloudflareTokenRef`
 (with `secretStoreType`) to fetch the Cloudflare token from the secret
