@@ -65,6 +65,13 @@ Cloudflare DNS-01. Set `acmeEmail`, and either `acmeCloudflareTokenRef`
 store, or create the Secret `cloudflare-api-token` (key `api-token`) in
 `cert-manager` yourself.
 
+\* `certMode: selfsigned` makes `platform-issuer` sign with a CA that lasts
+10 years. The CA key does not rotate, so one CA certificate verifies every
+leaf the issuer signs, now and after each renewal. To trust it, read the
+public certificate and give it to the client:
+`kubectl -n cert-manager get secret platform-ca -o jsonpath='{.data.ca\.crt}' | base64 -d`.
+Trust the CA, not a leaf.
+
 Every switch is a parameter on the root Application; `bootstrap/values.yaml`
 lists them all.
 

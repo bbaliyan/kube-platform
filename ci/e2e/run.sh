@@ -119,9 +119,9 @@ kill "$port_forward"
 trap cleanup EXIT
 
 # Cilium's load balancer, Traefik serving the platform's wildcard certificate
-# (trusted here as its own CA, being self-signed), and the platform's route to
-# Argo CD.
-kubectl -n traefik get secret wildcard-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > "$tmp/ca.crt"
+# (trusted through the platform CA, which signed it: the install is fresh, so
+# the wildcard was issued from that CA), and the platform's route to Argo CD.
+kubectl -n cert-manager get secret platform-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > "$tmp/ca.crt"
 ip="$(kubectl -n traefik get service traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
 curl -sSf --retry 5 --retry-all-errors --cacert "$tmp/ca.crt" \
   --resolve "argocd.kind.test:443:$ip" https://argocd.kind.test/healthz
