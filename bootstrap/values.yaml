@@ -31,9 +31,9 @@ ciliumOperatorReplicas: 1       # cilium-operator replica count; 1 suits single-
 hubbleEnabled: false            # enable Hubble relay/UI/metrics and the matching Grafana dashboards — off by default; opt in per-cluster (see cilium-app.yaml and observability's prometheus-app.yaml)
 observabilityExtraHelmValues: {} # generic passthrough forwarded as helm.valuesObject on the observability Application, merged over platform/observability's own values.yaml (e.g. nodeExporterTolerations for a node carrying a custom taint) — set via platform_helm_values_object per-cluster
 # The workloads repo the cluster tracks, set by kube-compute only when one exists. With a repo,
-# a component Application reads platform-values/<component>.yaml from the root of that repo
-# (see "Observability storage" in the README). Empty adds no source. workloadsPath is accepted
-# but unused: the file sits at the repo root, outside the path the workloads Application applies.
+# a component Application reads platform-values/<component>.yaml from the root of that repo,
+# then from under workloadsPath, which wins (see "Observability storage" in the README).
+# Empty adds no source.
 workloadsRepoURL: ""
 workloadsRevision: ""
 workloadsPath: ""

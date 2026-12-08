@@ -27,7 +27,7 @@ spec:
       targetRevision: {{ .Values.platformRevision | quote }}
       path: platform/keycloak
       helm:
-        {{- include "platform.workloadsValueFile" "keycloak" | nindent 8 }}
+        {{- include "platform.workloadsValueFile" (dict "root" $ "component" "keycloak") | nindent 8 }}
         valuesObject:
           {{- toYaml $values | nindent 10 }}
     - {{ include "platform.workloadsSource" . | indent 6 | trim }}

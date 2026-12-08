@@ -4,7 +4,7 @@ targetRevision: {{ .Values.platformRevision }}
 path: platform/observability
 helm:
   {{- if .Values.workloadsRepoURL }}
-  {{- include "platform.workloadsValueFile" "observability" | nindent 2 }}
+  {{- include "platform.workloadsValueFile" (dict "root" $ "component" "observability") | nindent 2 }}
   {{- end }}
   parameters:
     - name: clusterFqdnSuffix

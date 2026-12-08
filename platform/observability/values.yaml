@@ -4,8 +4,8 @@
 storageClassName: ""
 
 # Size, storage class and retention for each component. A cluster sets the ones
-# it needs in platform-values/observability.yaml at the root of its workloads
-# repo, or through observabilityExtraHelmValues, which wins. Any other key is
+# it needs in platform-values/observability.yaml under the workloads path of its
+# workloads repo, or through observabilityExtraHelmValues, which wins. Any other key is
 # rejected by values.schema.json.
 #
 # A component's storageClassName, when empty, falls back to storageClassName
