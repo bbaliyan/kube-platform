@@ -174,7 +174,7 @@ example `https://app.example.com/*`.
 - Each client gets the claim `groups` in its tokens. Map groups to roles in the
   service.
 - Only the realm and its static files are public. The admin console and the
-  `master` realm are not.
+  `master` realm are not. See [Administer Keycloak](#administer-keycloak).
 - Each workload that signs users in must resolve the host and trust the CA of its
   certificate.
 
@@ -246,21 +246,30 @@ hand stays.
 If `keycloak.users` is empty but declared accounts exist, the sync fails and
 deletes nothing. So you cannot remove the last user: set `enabled: false` instead.
 
-### Reset a forgotten password
+### Administer Keycloak
 
-1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash`.
-2. Run `/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"`.
-3. Run `/opt/keycloak/bin/kcadm.sh set-password --config /tmp/kcadm -r <realm> --username <name> --temporary`.
+There is no admin web console. The platform publishes only the paths that sign-in
+needs. To administer Keycloak, use `kcadm.sh` in the Keycloak pod.
+
+Warning: do not delete the user `admin` of the `master` realm, and do not change
+its password. The realm Job signs in with it.
+
+To reset the password of a user:
+
+1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash` to open a shell in the pod.
+2. Run this command to sign in as `admin`:
+   `/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"`
+3. Run this command with the realm and the name of the user:
+   `/opt/keycloak/bin/kcadm.sh set-password --config /tmp/kcadm -r <realm> --username <name> --temporary`
 4. Enter the new temporary password at the prompt.
+
+The user must set a new password at the next sign-in.
 
 ### A rebuild of the cluster
 
 A rebuilt cluster has a new database and new Secrets. Every password that a user
 set is lost. Each user gets a new first password, and each client gets a new
 secret.
-
-Warning: the realm Job signs in as the user `admin` of the `master` realm. Do not
-delete that user or change its password.
 
 ### Turn it off
 
