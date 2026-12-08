@@ -181,7 +181,7 @@ def scan_image(entry, attempts):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp, "report.json")
             try:
-                run(["trivy", "image", "--skip-db-update", "--scanners", "vuln", "--image-src", "remote",
+                run(["trivy", "image", "--skip-db-update", "--skip-java-db-update", "--scanners", "vuln", "--image-src", "remote",
                      "--cache-backend", "memory", "--format", "json", "--output", str(out), target], 1200)
                 report = json.loads(out.read_text(encoding="utf-8"))
                 findings = findings_of(report)
@@ -204,9 +204,10 @@ def scanner_info():
 
 def scan(args):
     record = json.loads(Path(args.record).read_text(encoding="utf-8"))
-    # One download before the workers, so they do not race for the database.
+    # One download of each database before the workers, so they do not race for it.
     try:
         run(["trivy", "image", "--download-db-only"], 900)
+        run(["trivy", "image", "--download-java-db-only"], 900)
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             results = list(pool.map(lambda e: scan_image(e, args.attempts), record["images"]))
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
