@@ -35,3 +35,29 @@ defaults, then one rule that drops the preset's regexes and extraDropMetrics.
 {{- define "platform.dropsControlPlaneMetrics" -}}
 {{- if or .Values.prometheus.dropUnusedControlPlaneMetrics .Values.prometheus.extraDropMetrics -}}true{{- end -}}
 {{- end }}
+
+{{/*
+grafana.ini for the sign-in through Keycloak.
+*/}}
+{{- define "platform.grafanaKeycloakIni" -}}
+{{- $roles := list }}
+{{- with .adminGroup }}{{ $roles = append $roles (printf "contains(groups[*], '%s') && 'Admin'" .) }}{{ end }}
+{{- with .viewerGroup }}{{ $roles = append $roles (printf "contains(groups[*], '%s') && 'Viewer'" .) }}{{ end }}
+{{- $endpoint := printf "%s/protocol/openid-connect" .issuer }}
+{{- $oauth := dict
+    "enabled" true
+    "name" "Keycloak"
+    "client_id" "grafana"
+    "scopes" "openid email profile groups"
+    "login_attribute_path" "preferred_username"
+    "auth_url" (printf "%s/auth" $endpoint)
+    "token_url" (printf "%s/token" $endpoint)
+    "api_url" (printf "%s/userinfo" $endpoint)
+    "use_pkce" true
+    "allow_sign_up" true
+    "role_attribute_path" (join " || " $roles)
+    "role_attribute_strict" true
+    "signout_redirect_url" (printf "%s/logout?client_id=grafana&post_logout_redirect_uri=%s" $endpoint (urlquery (printf "%s/login" .url))) }}
+{{- if .privateCa }}{{ $_ := set $oauth "tls_client_ca" "/etc/grafana/keycloak-ca/ca.crt" }}{{ end }}
+{{- dict "server" (dict "root_url" (printf "%s/" .url)) "auth.generic_oauth" $oauth | toYaml }}
+{{- end }}

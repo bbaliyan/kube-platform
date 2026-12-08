@@ -82,6 +82,12 @@ keycloak:
   argocd:
     adminGroup: ""
     readOnlyGroup: ""
+  # Grafana signs users in through Keycloak when one of these groups is set. It
+  # needs clusterFqdnSuffix and adds the client "grafana". A user in neither
+  # group is refused. The local admin account still works.
+  grafana:
+    adminGroup: ""
+    viewerGroup: ""
 # One JSON line per request on Traefik's stdout, which the log collector ships.
 # On by default: an ingress failure is only visible in a log that was already
 # on when it happened. Set false to save log volume on a cluster with heavy traffic.

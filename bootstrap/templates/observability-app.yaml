@@ -20,7 +20,11 @@ helm:
     - name: issuerName
       value: {{ if ne .Values.certMode "acme" }}{{ .Values.pkiIssuerName | quote }}{{ else }}""{{ end }}
   valuesObject:
-    {{- mustMergeOverwrite (dict "platformNodeSelector" .Values.platformNodeSelector) .Values.observabilityExtraHelmValues | toYaml | nindent 4 }}
+    {{- $values := dict "platformNodeSelector" .Values.platformNodeSelector }}
+    {{- if include "platform.grafanaSso" . }}
+    {{- $_ := set $values "grafanaKeycloak" (include "platform.grafanaKeycloak" . | fromYaml) }}
+    {{- end }}
+    {{- mustMergeOverwrite $values .Values.observabilityExtraHelmValues | toYaml | nindent 4 }}
 {{- end -}}
 apiVersion: argoproj.io/v1alpha1
 kind: Application

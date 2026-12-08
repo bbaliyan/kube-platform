@@ -112,6 +112,7 @@
     "nodeExporterSelinuxType": {},
     "alertmanagerConfigMatcherStrategy": {},
     "grafanaIni": {},
+    "grafanaKeycloak": {},
     "grafanaEnvFromSecrets": {},
     "platformNodeSelector": {}
   }

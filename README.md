@@ -217,6 +217,34 @@ Dex is not installed. It runs only when `argocdExtraConfigs` sets
 `cm."dex.config"`. A `dex.config` in `platform-values/argocd.yaml` does not turn
 it on.
 
+### Grafana sign-in
+
+```yaml
+keycloak:
+  grafana:
+    adminGroup: admins
+    viewerGroup: viewers
+```
+
+If one of the two groups is set, Grafana shows the button "Sign in with Keycloak".
+It needs `clusterFqdnSuffix`. The platform adds the client `grafana`, so do not
+declare a client with that name.
+
+| Value | Meaning |
+|---|---|
+| `keycloak.grafana.adminGroup` | Group with the Grafana role `Admin`. |
+| `keycloak.grafana.viewerGroup` | Group with the role `Viewer`. |
+
+- Grafana refuses a user in neither group.
+- The local `admin` account still works. Do not name a Keycloak user `admin`.
+- Sign-out also ends the Keycloak session.
+- The Grafana pod must resolve `keycloak.host` and reach it on port 443.
+- With a private CA, Grafana verifies the host with the ConfigMap
+  `keycloak-issuer-ca`, which trust-manager copies.
+- `grafanaIni` in the observability values wins over these settings.
+- Grafana reads the client secret at its start. If the secret changes, restart
+  Grafana.
+
 ### The client secret
 
 The Secret `keycloak-client-<clientId>` in the namespace `secretNamespace` holds

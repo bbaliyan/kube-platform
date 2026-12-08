@@ -136,6 +136,12 @@ alertmanagerConfigMatcherStrategy: ""
 # to them as $__env{GF_...}.
 grafanaIni: {}
 
+# Sign-in through the platform Keycloak. Set by the parent bootstrap Application
+# from keycloak.grafana; empty leaves it off. Keys: url (of Grafana), issuer,
+# privateCa (the ConfigMap keycloak-issuer-ca verifies the issuer), adminGroup,
+# viewerGroup. grafanaIni wins over what it sets.
+grafanaKeycloak: {}
+
 # Secrets whose keys become environment variables in the Grafana pod, as
 # {name: <secret>, optional: true}.
 grafanaEnvFromSecrets: []
