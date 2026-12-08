@@ -10,38 +10,40 @@
 image registry.k8s.io/pause exp:2027-01-31 reason:static binary, no OS packages
 image docker.io/library/busybox exp:2027-01-31 reason:no OS release and no package database, so Trivy has nothing to match (verified with Trivy 0.76.1); its CVEs are not scanned
 
-CVE-2025-61726 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2025-61729 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2025-68121 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-111943 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-25679 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-27145 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-32280 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-32281 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-32283 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-33811 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-33814 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-33818 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-39820 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-39821 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-39822 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-39836 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-42499 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-42504 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-56853 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-56858 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-56859 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-56860 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-56862 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-78667 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-78669 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-97031 exp:2027-01-08 reason:only in the gosu helper of postgres, which does not run because the pod is not root; no newer image
-CVE-2026-107494 exp:2027-01-08 reason:in rke2-upgrade and rustfs; no newer release
-CVE-2026-124709 exp:2027-01-08 reason:in rke2-upgrade and rustfs; no newer release
-CVE-2026-135388 exp:2027-01-08 reason:in rke2-upgrade; no newer release
-CVE-2026-135389 exp:2027-01-08 reason:in rke2-upgrade; no newer release
-CVE-2026-135390 exp:2027-01-08 reason:in rke2-upgrade; no newer release
-CVE-2026-135392 exp:2027-01-08 reason:in rke2-upgrade; no newer release
-CVE-2026-140044 exp:2027-01-08 reason:in rke2-upgrade and rustfs; no newer release
-CVE-2026-84243 exp:2027-01-08 reason:in aws-ebs-csi-driver; no newer release
-CVE-2026-102554 exp:2027-01-08 reason:in keycloak; no newer release
+# Each reason below names the image where the finding blocked. Other images can hold the same CVE as a known
+# finding, and an entry covers them too.
+CVE-2025-61726 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2025-61729 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2025-68121 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-111943 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-25679 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-27145 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-32280 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-32281 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-32283 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-33811 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-33814 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-33818 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-39820 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-39821 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-39822 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-39836 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-42499 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-42504 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-56853 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-56858 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-56859 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-56860 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-56862 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-78667 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-78669 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-97031 exp:2027-01-08 reason:blocks in postgres, where the gosu helper does not run (the pod is not root); no newer image
+CVE-2026-107494 exp:2027-01-08 reason:blocks in rke2-upgrade and rustfs; no newer release
+CVE-2026-124709 exp:2027-01-08 reason:blocks in rke2-upgrade and rustfs; no newer release
+CVE-2026-135388 exp:2027-01-08 reason:blocks in rke2-upgrade; no newer release
+CVE-2026-135389 exp:2027-01-08 reason:blocks in rke2-upgrade; no newer release
+CVE-2026-135390 exp:2027-01-08 reason:blocks in rke2-upgrade; no newer release
+CVE-2026-135392 exp:2027-01-08 reason:blocks in rke2-upgrade; no newer release
+CVE-2026-140044 exp:2027-01-08 reason:blocks in rke2-upgrade and rustfs; no newer release
+CVE-2026-84243 exp:2027-01-08 reason:blocks in aws-ebs-csi-driver; no newer release
+CVE-2026-102554 exp:2027-01-08 reason:blocks in keycloak; no newer release
