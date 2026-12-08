@@ -7,8 +7,9 @@ metadata:
   annotations:
     # After the storage provisioners and External Secrets (wave 0) and Traefik (wave 1).
     argocd.argoproj.io/sync-wave: "2"
-    kube-stack/keep-resources-on-delete: its database holds the passwords that the users chose
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  # Off means off: nothing keeps serving. The database claim and the Secrets that open it stay.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   source:

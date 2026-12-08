@@ -19,6 +19,13 @@ if ! users="$(kcadm get roles/declared-user/users -r "$REALM" -q max=100000 \
   exit 1
 fi
 
+# An empty list is more likely a mistake in the values than the wish to delete every account.
+if [[ -z ${DECLARED_USERS// /} && -n $users ]]; then
+  echo "keycloak.users is empty, but the realm has declared users. Nothing is deleted." >&2
+  echo "To block users, keep their entries and set enabled: false." >&2
+  exit 1
+fi
+
 while IFS=, read -r id username; do
   if [[ -n $id && " $DECLARED_USERS " != *" $username "* ]]; then
     echo "delete the removed user $username"

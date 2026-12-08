@@ -37,6 +37,13 @@ priorityClassName: {{ . }}
 {{- end -}}
 {{- end -}}
 
+{{- /* A wildcard anywhere else lets a code go to a host or path that nobody declared. */ -}}
+{{- define "keycloak.checkUri" -}}
+{{- if and (contains "*" .uri) (not (regexMatch "^[a-z][a-z0-9+.-]*://[^/*?#]+/([^*?#]*/)?\\*$" .uri)) -}}
+  {{- fail (printf "clients[%s]: %q: a * is allowed only as the last path segment" .id .uri) -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* The realm file of keycloak-config-cli. It holds no secret: $(file:) is filled in at the import. */ -}}
 {{- define "keycloak.realm" -}}
 {{- $groups := list -}}
@@ -72,6 +79,9 @@ priorityClassName: {{ . }}
   {{- $id := required "each client needs a clientId" .clientId -}}
   {{- include "keycloak.checkName" (dict "kind" "clients" "name" $id "seen" $ids) -}}
   {{- $ids = append $ids $id -}}
+  {{- range concat (.redirectUris | default list) (.postLogoutRedirectUris | default list) -}}
+    {{- include "keycloak.checkUri" (dict "id" $id "uri" .) -}}
+  {{- end -}}
   {{- $clients = append $clients (dict
     "clientId" $id
     "enabled" true

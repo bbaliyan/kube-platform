@@ -162,7 +162,9 @@ keycloak:
 | `keycloak.users` | `{name, email, groups, firstName, lastName, enabled}`. `name` and `email` are required. |
 | `keycloak.clients` | `{clientId, redirectUris, postLogoutRedirectUris, secretNamespace}`. `clientId` and `redirectUris` are required. |
 
-User names and client IDs hold only lower case letters, digits and dashes.
+User names, client IDs and the realm name hold only lower case letters, digits and
+dashes. In a redirect URI, a `*` is allowed only as the last path segment, for
+example `https://app.example.com/*`.
 
 - External Secrets generates every password and client secret in the cluster.
   Nothing secret is in values or Git.
@@ -202,6 +204,9 @@ change it. The Secret still holds the first password, which then no longer works
 The platform deletes only accounts that it declared. An account that you made by
 hand stays.
 
+If `keycloak.users` is empty but declared accounts exist, the sync fails and
+deletes nothing. So you cannot remove the last user: set `enabled: false` instead.
+
 ### Reset a forgotten password
 
 1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash`.
@@ -218,8 +223,17 @@ secret.
 Warning: the realm Job signs in as the user `admin` of the `master` realm. Do not
 delete that user or change its password.
 
-If you turn `keycloak.enabled` off, the `keycloak` Application and its resources
-stay. Delete them by hand if you do not want them.
+### Turn it off
+
+If you set `keycloak.enabled: false`, the platform removes Keycloak, its database
+server and its route. The database volume claim and the Secrets `keycloak-db` and
+`keycloak-admin` stay, so you can turn it on again with the same accounts and the
+passwords that users set.
+
+The other Secrets are removed and made new when you turn it on. If a user had not
+signed in yet, reset the password of that user.
+
+To delete the data too, delete the `keycloak` namespace.
 
 ## How it works
 

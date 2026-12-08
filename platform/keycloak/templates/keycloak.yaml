@@ -1,3 +1,4 @@
+{{- include "keycloak.checkName" (dict "kind" "realm" "name" .Values.realm "seen" list) }}
 {{- if eq .Values.realm "master" }}
 {{- fail "realm: master is the admin realm of Keycloak, use another name" }}
 {{- end }}
