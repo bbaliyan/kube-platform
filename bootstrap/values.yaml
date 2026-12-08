@@ -57,6 +57,20 @@ rustfsSecretStoreName: ""        # a (Cluster)SecretStore that holds the root ke
 rustfsSecretStoreKind: ClusterSecretStore
 rustfsCredentialsRemoteKey: ""   # one entry with the properties access-key and secret-key
 rustfsBuckets: []                # e.g. [{name: substrate-snapshots}]; see the README before you set it
+# Single sign-on: Keycloak with its Postgres and one realm that is made from these
+# values. Off by default. It needs a StorageClass. See "Sign-in with Keycloak" in
+# the README.
+keycloak:
+  enabled: false
+  host: ""               # e.g. sso.example.com; Traefik's default certificate must cover it
+  realm: platform        # the issuer is https://<host>/realms/<realm>
+  storageClassName: ""   # StorageClass of the database volume
+  storageSize: 2Gi
+  # {name, email, groups: [], firstName, lastName, enabled}. A group exists while a user lists it.
+  users: []
+  # {clientId, redirectUris: [], postLogoutRedirectUris: [], secretNamespace}. The
+  # namespace gets the Secret keycloak-client-<clientId> (keys client-id, client-secret).
+  clients: []
 # One JSON line per request on Traefik's stdout, which the log collector ships.
 # On by default: an ingress failure is only visible in a log that was already
 # on when it happened. Set false to save log volume on a cluster with heavy traffic.

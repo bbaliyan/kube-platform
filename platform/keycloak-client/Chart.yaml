@@ -1,0 +1,5 @@
+apiVersion: v2
+name: keycloak-client
+description: Copies the secret of one Keycloak client to the namespace of its workload
+type: application
+version: 0.1.0

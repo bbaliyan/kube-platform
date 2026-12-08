@@ -1,0 +1,43 @@
+# The public host. The issuer is https://<host>/realms/<realm>. Traefik serves it with its default
+# certificate, which must cover the host.
+host: ""
+entryPoints: [websecure]
+realm: platform
+
+# {name, email, groups: [], firstName, lastName, enabled}. A group exists while a user lists it.
+users: []
+# Confidential OIDC clients: {clientId, redirectUris: [], postLogoutRedirectUris: []}.
+# The secret of each client is in the Secret keycloak-client-<clientId>.
+clients: []
+
+# Each digest pins the multi-arch index (amd64 and arm64) of its tag.
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: 26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+# Applies the realm after each sync. Its tag ends in the Keycloak release that it was built against.
+configCli:
+  image:
+    repository: quay.io/adorsys/keycloak-config-cli
+    tag: 6.6.0-26.8.1@sha256:1fafe0823820981c5d33d0e7682a27a817f4a178ab6933387a5c2fca366f92f2
+database:
+  image:
+    repository: docker.io/library/postgres
+    tag: 18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+  storageClassName: ""
+  storageSize: 2Gi
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+# Measured with a realm of one user: 750 to 960 MiB, idle under 10m of CPU. The JVM heap is 70% of the limit.
+resources:
+  requests: {cpu: 100m, memory: 1Gi}
+  limits: {memory: 1536Mi}
+
+# The pods that can reach Keycloak, besides the realm Job. Postgres takes only Keycloak.
+allowFrom:
+  - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
+    podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+
+nodeSelector: {}
+priorityClassName: ""
