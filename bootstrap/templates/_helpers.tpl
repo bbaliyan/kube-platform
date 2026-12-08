@@ -40,6 +40,7 @@ priorityClassName: platform
   "issuer" $issuer
   "clientID" "argocd"
   "clientSecret" "$keycloak-client-argocd:client-secret"
+  "refreshTokenThreshold" "2m"
   "logoutURL" (printf "%s/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri={{logoutRedirectURL}}" $issuer) }}
 {{- $ca := include "platform.issuerCa" . }}
 {{- if eq $ca "platform" }}
