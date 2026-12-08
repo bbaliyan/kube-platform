@@ -138,10 +138,17 @@ targetRevision: {{ .Values.workloadsRevision | quote }}
 ref: workloads
 {{- end }}
 
-{{/* helm: lines that read platform-values/<component>.yaml; pass the component name. */}}
+{{/*
+helm: lines that read platform-values/<component>.yaml, from the repo root and then from the
+workloads path, which wins. Pass (dict "root" $ "component" "<name>").
+*/}}
 {{- define "platform.workloadsValueFile" -}}
+{{- $path := trimAll "/" (clean (.root.Values.workloadsPath | default ".")) -}}
 valueFiles:
-  - $workloads/platform-values/{{ . }}.yaml
+  - $workloads/platform-values/{{ .component }}.yaml
+{{- if ne $path "." }}
+  - $workloads/{{ $path }}/platform-values/{{ .component }}.yaml
+{{- end }}
 ignoreMissingValueFiles: true
 {{- end }}
 

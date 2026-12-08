@@ -144,8 +144,10 @@ keycloak:
   enabled: true
 ```
 
-Declare the users and clients in `platform-values/keycloak.yaml` of the workloads
-repo. A merge there reaches a running cluster at the next sync.
+Declare the users and clients in `platform-values/keycloak.yaml`, under the
+workloads path of the workloads repo (see [Where a cluster sets the
+values](#where-a-cluster-sets-the-values)). A merge there reaches a running
+cluster at the next sync.
 
 ```yaml
 # platform-values/keycloak.yaml
@@ -489,9 +491,17 @@ either limit is reached.
 ### Where a cluster sets the values
 
 If the cluster has a workloads repo, put the values in
-`platform-values/observability.yaml` at the root of that repo. Do not put
-the file under the workloads path. The `workloads` Application applies
-everything under that path as manifests.
+`platform-values/observability.yaml` under the workloads path. For the path
+`clusters/a`, the file is `clusters/a/platform-values/observability.yaml`.
+Each cluster of one repo then has its own values.
+
+The same file at the root of the repo is read first. Use it for values that
+all clusters of the repo share. The file under the workloads path wins. A map
+merges key by key, and a list is replaced.
+
+Warning: the `workloads` Application reads a path without `Chart.yaml` or
+`kustomization.yaml` as plain manifests, and it would apply the values file.
+Use the root file for such a path.
 
 ```yaml
 prometheus:
@@ -521,7 +531,8 @@ A push to that repo changes the values. No Terraform run is needed.
   Without a workloads repo there is no second source.
 
 The channel is generic: `platform-values/<component>.yaml`. The
-`observability` and `argocd` components use it today.
+`observability`, `argocd` and `keycloak` components use it today, and each
+reads both places.
 
 ### Set Argo CD values from the workloads repo
 
