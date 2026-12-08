@@ -24,8 +24,9 @@ PROXY = "/api/v1/namespaces/prometheus/services/prometheus-operated:9090/proxy/a
 POLL = 10
 NEVER = {"Watchdog", "InfoInhibitor"}  # always firing, by design
 # Their windows (5 minutes and more) still cover the bring-up, where a pod
-# crash-looping while a webhook starts, or webhook 5xx errors, are normal.
-BRINGUP = {"KubePodCrashLooping", "KubeAPIErrorBudgetBurn"}
+# crash-looping while a webhook starts, webhook 5xx errors, or a long disk
+# queue while a shared runner pulls every image, are normal.
+BRINGUP = {"KubePodCrashLooping", "KubeAPIErrorBudgetBurn", "NodeDiskIOSaturation"}
 # Scrape jobs that are down on kind, with why. Their targets don't fail the
 # run, and nor do exactly these alerts about them; any other alert on these
 # jobs (a ServiceMonitor gone missing, say) still does.
