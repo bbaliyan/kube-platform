@@ -39,5 +39,11 @@ allowFrom:
   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
     podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
 
+# The CA of the certificate of host, for the namespaces that need it. sources are those of a
+# trust-manager Bundle; a Secret source is read from the cert-manager namespace.
+issuerCaBundle:
+  namespaces: []
+  sources: []
+
 nodeSelector: {}
 priorityClassName: ""

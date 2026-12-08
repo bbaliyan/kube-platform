@@ -202,9 +202,15 @@ declare a client with that name.
 - Argo CD renews the 5 minute token of Keycloak while the Keycloak session lasts.
 - Sign-out also ends the Keycloak session.
 - The pods of Argo CD must resolve `keycloak.host` and reach it on port 443.
+- trust-manager copies the public CA certificate to the ConfigMap
+  `keycloak-issuer-ca`. `argocd-server` trusts it next to the public CAs.
+- If sign-in fails with `certificate signed by unknown authority` just after you
+  turn it on, restart `argocd-server`.
 - The platform sets `url`, `oidc.config`, `policy.default`, `scopes` and
   `policy.keycloak.csv`. These win over `platform-values/argocd.yaml`.
   `argocdExtraConfigs` wins over them. Your own `policy.csv` still applies.
+- With a private CA, the platform also sets `server.env`, `server.volumes` and
+  `server.volumeMounts`. A list of yours in that file is replaced.
 - Sign-in with `argocd login --sso` is not set up.
 
 Dex is not installed. It runs only when `argocdExtraConfigs` sets

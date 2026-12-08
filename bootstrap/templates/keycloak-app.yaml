@@ -28,6 +28,8 @@ spec:
         database:
           storageClassName: {{ required "keycloak.storageClassName is required when keycloak.enabled is true: name a StorageClass, for example one that storageProvisioners makes" .Values.keycloak.storageClassName | quote }}
           storageSize: {{ .Values.keycloak.storageSize | quote }}
+        issuerCaBundle:
+          {{- include "platform.keycloakCaBundle" . | nindent 10 }}
         priorityClassName: platform
         {{- with .Values.platformNodeSelector }}
         nodeSelector:
@@ -75,9 +77,6 @@ spec:
         {{- with .secretLabels }}
         secretLabels:
           {{- toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with .caIssuerName }}
-        caIssuerName: {{ . | quote }}
         {{- end }}
   destination:
     server: https://kubernetes.default.svc

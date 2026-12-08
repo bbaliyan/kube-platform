@@ -22,6 +22,28 @@ priorityClassName: platform
 {{- .Values.keycloak.issuerCa | default (ternary "public" "platform" (eq .Values.certMode "acme")) -}}
 {{- end }}
 
+{{/*
+The CA that the keycloak chart copies to the namespaces of the services that sign users in, as
+trust-manager sources. No namespace when the public CAs verify the host.
+*/}}
+{{- define "platform.keycloakCaBundle" -}}
+{{- $ca := include "platform.issuerCa" . }}
+{{- $namespaces := list }}
+{{- $sources := list }}
+{{- if include "platform.argocdSso" . }}{{ $namespaces = append $namespaces "argocd" }}{{ end }}
+{{- if eq $ca "public" }}
+{{- $namespaces = list }}
+{{- else if ne $ca "platform" }}
+{{- $sources = list (dict "inLine" ($ca | b64dec)) }}
+{{- else if eq .Values.certMode "byo" }}
+{{- $sources = list (dict "secret" (dict "name" "byo-ca-tls" "key" "tls.crt")) }}
+{{- with .Values.trustedCaPemB64 }}{{ $sources = append $sources (dict "inLine" (. | b64dec)) }}{{ end }}
+{{- else }}
+{{- $sources = list (dict "secret" (dict "name" "platform-ca" "key" "ca.crt")) }}
+{{- end }}
+{{- dict "namespaces" $namespaces "sources" $sources | toYaml }}
+{{- end }}
+
 {{- define "platform.fqdnSuffix" -}}
 {{- required "clusterFqdnSuffix is required for sign-in through Keycloak" .Values.clusterFqdnSuffix -}}
 {{- end }}
@@ -42,12 +64,6 @@ priorityClassName: platform
   "clientSecret" "$keycloak-client-argocd:client-secret"
   "refreshTokenThreshold" "2m"
   "logoutURL" (printf "%s/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri={{logoutRedirectURL}}" $issuer) }}
-{{- $ca := include "platform.issuerCa" . }}
-{{- if eq $ca "platform" }}
-{{- $_ := set $oidc "rootCA" "$keycloak-issuer-ca:ca.crt" }}
-{{- else if ne $ca "public" }}
-{{- $_ := set $oidc "rootCA" ($ca | b64dec) }}
-{{- end }}
 {{- $policy := "" }}
 {{- range $role, $group := dict "admin" .Values.keycloak.argocd.adminGroup "readonly" .Values.keycloak.argocd.readOnlyGroup }}
 {{- with $group }}
@@ -72,9 +88,6 @@ priorityClassName: platform
   "postLogoutRedirectUris" (list $url)
   "secretNamespace" "argocd"
   "secretLabels" (dict "app.kubernetes.io/part-of" "argocd") }}
-{{- if eq (include "platform.issuerCa" .) "platform" }}
-{{- $_ := set $argocd "caIssuerName" .Values.pkiIssuerName }}
-{{- end }}
 {{- $clients = append $clients $argocd }}
 {{- end }}
 {{- dict "clients" $clients | toYaml }}

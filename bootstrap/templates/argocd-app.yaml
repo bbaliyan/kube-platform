@@ -1,6 +1,14 @@
 {{- define "platform.argocdValues" -}}
 {{- $values := .Files.Get "argocd-values.yaml" | fromYaml -}}
-{{- if include "platform.argocdSso" . }}{{ $_ := mustMergeOverwrite $values.configs (include "platform.argocdSsoConfigs" . | fromYaml) }}{{ end -}}
+{{- if include "platform.argocdSso" . }}
+{{- $_ := mustMergeOverwrite $values.configs (include "platform.argocdSsoConfigs" . | fromYaml) }}
+{{- if ne (include "platform.issuerCa" .) "public" }}
+{{- /* Adds the CA to the trust of argocd-server. Optional: the ConfigMap comes in a later sync wave than this Application. */}}
+{{- $_ := set $values.server "env" (list (dict "name" "SSL_CERT_DIR" "value" "/etc/ssl/certs:/etc/keycloak-ca")) }}
+{{- $_ := set $values.server "volumes" (list (dict "name" "keycloak-ca" "configMap" (dict "name" "keycloak-issuer-ca" "optional" true))) }}
+{{- $_ := set $values.server "volumeMounts" (list (dict "name" "keycloak-ca" "mountPath" "/etc/keycloak-ca" "readOnly" true)) }}
+{{- end }}
+{{- end -}}
 {{- $_ := mustMergeOverwrite $values.configs (deepCopy (.Values.argocdExtraConfigs | default dict)) -}}
 {{- if hasKey ($values.configs.cm | default dict) "dex.config" }}{{ $_ := set $values.dex "enabled" true }}{{ end -}}
 {{- with .Values.argocdControllerMemoryLimit }}{{ $_ := set $values.controller.resources.limits "memory" . }}{{ end -}}
