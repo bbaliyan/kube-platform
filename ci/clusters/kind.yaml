@@ -45,20 +45,22 @@ spec:
           keycloak:
             enabled: true
             host: sso.kind.test
-            storageClassName: local-path
-            users:
-              - {name: alice, email: alice@example.test, groups: [viewers]}
+            helmValues:
+              database:
+                storageClassName: local-path
+              users:
+                - {name: alice, email: alice@example.test, groups: [viewers]}
+              clients:
+                - clientId: example-app
+                  redirectUris: [https://app.kind.test/callback]
+                  postLogoutRedirectUris: [https://app.kind.test/]
+                  secretNamespace: example-app
             argocd:
               adminGroup: admins
               readOnlyGroup: viewers
             grafana:
               adminGroup: admins
               viewerGroup: viewers
-            clients:
-              - clientId: example-app
-                redirectUris: [https://app.kind.test/callback]
-                postLogoutRedirectUris: [https://app.kind.test/]
-                secretNamespace: example-app
           observabilityExtraHelmValues:
             # The kind node image has no node_exporter.process SELinux module;
             # a type that is not loaded stops the pod from starting.

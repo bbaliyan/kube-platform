@@ -1,0 +1,42 @@
+{{- range (include "keycloak.clients" . | fromYaml).clients }}
+{{- $id := required "each client needs a clientId" .clientId }}
+{{- if and .secretNamespace (ne (toString .secretNamespace) $.Release.Namespace) }}
+---
+# One Application per client, so CreateNamespace makes a namespace that does not exist yet, and a
+# broken delivery does not stop the realm sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak-client-{{ $id }}
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ $.Values.platformSource.repoURL | quote }}
+    targetRevision: {{ $.Values.platformSource.targetRevision | quote }}
+    path: platform/keycloak-client
+    helm:
+      valuesObject:
+        clientId: {{ $id | quote }}
+        {{- with .secretLabels }}
+        secretLabels:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .secretNamespace | quote }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        maxDuration: 5m
+{{- end }}
+{{- end }}

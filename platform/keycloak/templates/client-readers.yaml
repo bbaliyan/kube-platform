@@ -1,6 +1,6 @@
 # Lets the namespace of a client read its one Secret. It is here, not in keycloak-client, so no
 # other Application has to wait for the keycloak namespace.
-{{- range .Values.clients }}
+{{- range (include "keycloak.clients" . | fromYaml).clients }}
 {{- if and .secretNamespace (ne (toString .secretNamespace) $.Release.Namespace) }}
 {{- $name := printf "keycloak-client-%s" .clientId }}
 ---

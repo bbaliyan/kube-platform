@@ -2,6 +2,11 @@
 app.kubernetes.io/name: {{ . }}
 {{- end -}}
 
+{{- /* The clients of the consumer and those of the platform services. */ -}}
+{{- define "keycloak.clients" -}}
+{{- dict "clients" (concat (.Values.platformClients | default list) (.Values.clients | default list)) | toYaml -}}
+{{- end -}}
+
 {{- define "keycloak.restricted" -}}
 allowPrivilegeEscalation: false
 capabilities:
@@ -75,7 +80,7 @@ priorityClassName: {{ . }}
 {{- end -}}
 {{- $clients := list -}}
 {{- $ids := list -}}
-{{- range .Values.clients -}}
+{{- range (include "keycloak.clients" . | fromYaml).clients -}}
   {{- $id := required "each client needs a clientId" .clientId -}}
   {{- include "keycloak.checkName" (dict "kind" "clients" "name" $id "seen" $ids) -}}
   {{- $ids = append $ids $id -}}

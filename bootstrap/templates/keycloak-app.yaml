@@ -1,5 +1,13 @@
 {{- if .Values.keycloak.enabled }}
-{{- $clients := (include "platform.keycloakClients" . | fromYaml).clients }}
+{{- $own := dict
+  "host" (include "platform.keycloakHost" .)
+  "realm" .Values.keycloak.realm
+  "platformClients" (include "platform.keycloakClients" . | fromYaml).clients
+  "platformSource" (dict "repoURL" .Values.platformRepoURL "targetRevision" .Values.platformRevision)
+  "issuerCaBundle" (include "platform.keycloakCaBundle" . | fromYaml)
+  "priorityClassName" "platform"
+  "nodeSelector" (.Values.platformNodeSelector | default dict) }}
+{{- $values := mustMergeOverwrite (deepCopy (.Values.keycloak.helmValues | default dict)) $own }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -13,28 +21,25 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
+{{- if .Values.workloadsRepoURL }}
+  sources:
+    - repoURL: {{ .Values.platformRepoURL | quote }}
+      targetRevision: {{ .Values.platformRevision | quote }}
+      path: platform/keycloak
+      helm:
+        {{- include "platform.workloadsValueFile" "keycloak" | nindent 8 }}
+        valuesObject:
+          {{- toYaml $values | nindent 10 }}
+    - {{ include "platform.workloadsSource" . | indent 6 | trim }}
+{{- else }}
   source:
     repoURL: {{ .Values.platformRepoURL | quote }}
     targetRevision: {{ .Values.platformRevision | quote }}
     path: platform/keycloak
     helm:
       valuesObject:
-        host: {{ required "keycloak.host is required when keycloak.enabled is true" .Values.keycloak.host | quote }}
-        realm: {{ .Values.keycloak.realm | quote }}
-        users:
-          {{- toYaml .Values.keycloak.users | nindent 10 }}
-        clients:
-          {{- toYaml $clients | nindent 10 }}
-        database:
-          storageClassName: {{ required "keycloak.storageClassName is required when keycloak.enabled is true: name a StorageClass, for example one that storageProvisioners makes" .Values.keycloak.storageClassName | quote }}
-          storageSize: {{ .Values.keycloak.storageSize | quote }}
-        issuerCaBundle:
-          {{- include "platform.keycloakCaBundle" . | nindent 10 }}
-        priorityClassName: platform
-        {{- with .Values.platformNodeSelector }}
-        nodeSelector:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
+        {{- toYaml $values | nindent 8 }}
+{{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: keycloak
@@ -49,49 +54,4 @@ spec:
       backoff:
         duration: 30s
         maxDuration: 5m
-{{- range $clients }}
-{{- $id := required "each client in keycloak.clients needs a clientId" .clientId }}
-{{- if and .secretNamespace (ne (toString .secretNamespace) "keycloak") }}
----
-# One Application per client, so CreateNamespace makes a namespace that does not exist yet, and a
-# broken delivery does not stop the realm sync.
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: keycloak-client-{{ $id }}
-  namespace: argocd
-  annotations:
-    # After keycloak, which generates the secret.
-    argocd.argoproj.io/sync-wave: {{ .syncWave | default "3" | quote }}
-  finalizers:
-    - resources-finalizer.argocd.argoproj.io
-spec:
-  project: default
-  source:
-    repoURL: {{ $.Values.platformRepoURL | quote }}
-    targetRevision: {{ $.Values.platformRevision | quote }}
-    path: platform/keycloak-client
-    helm:
-      valuesObject:
-        clientId: {{ $id | quote }}
-        {{- with .secretLabels }}
-        secretLabels:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: {{ .secretNamespace | quote }}
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-    retry:
-      limit: 10
-      backoff:
-        duration: 30s
-        maxDuration: 5m
-{{- end }}
-{{- end }}
 {{- end }}
