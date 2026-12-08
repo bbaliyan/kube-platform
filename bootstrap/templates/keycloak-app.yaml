@@ -62,7 +62,7 @@ metadata:
   namespace: argocd
   annotations:
     # After keycloak, which generates the secret.
-    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-wave: {{ .syncWave | default "3" | quote }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:

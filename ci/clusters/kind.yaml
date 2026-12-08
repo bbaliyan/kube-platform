@@ -51,6 +51,9 @@ spec:
             argocd:
               adminGroup: admins
               readOnlyGroup: viewers
+            grafana:
+              adminGroup: admins
+              viewerGroup: viewers
             clients:
               - clientId: example-app
                 redirectUris: [https://app.kind.test/callback]
