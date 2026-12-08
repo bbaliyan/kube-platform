@@ -1,0 +1,19 @@
+{{- if .Values.issuerCaBundle.namespaces }}
+# trust-manager copies only the public certificate, as the ConfigMap keycloak-issuer-ca.
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: keycloak-issuer-ca
+spec:
+  sources:
+    {{- toYaml .Values.issuerCaBundle.sources | nindent 4 }}
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml .Values.issuerCaBundle.namespaces | nindent 12 }}
+{{- end }}

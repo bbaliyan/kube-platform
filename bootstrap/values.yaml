@@ -71,6 +71,17 @@ keycloak:
   # {clientId, redirectUris: [], postLogoutRedirectUris: [], secretNamespace}. The
   # namespace gets the Secret keycloak-client-<clientId> (keys client-id, client-secret).
   clients: []
+  # The CA that the services use to verify https://<host>. Empty follows certMode:
+  # the CA of pkiIssuerName (selfsigned, byo) or the public CAs (acme). Set
+  # "public" or a base64 PEM when another certificate serves the host, for
+  # example when TLS ends before Traefik.
+  issuerCa: ""
+  # Argo CD signs users in through Keycloak when one of these groups is set. It
+  # needs clusterFqdnSuffix and adds the client "argocd". A user in neither group
+  # sees nothing. The local admin account still works.
+  argocd:
+    adminGroup: ""
+    readOnlyGroup: ""
 # One JSON line per request on Traefik's stdout, which the log collector ships.
 # On by default: an ingress failure is only visible in a log that was already
 # on when it happened. Set false to save log volume on a cluster with heavy traffic.

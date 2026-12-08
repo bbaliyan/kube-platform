@@ -87,7 +87,10 @@ notifications:
       memory: 32Mi
     limits:
       memory: 128Mi
+# Off: Argo CD speaks OIDC itself. The bootstrap chart turns Dex on when
+# argocdExtraConfigs sets cm."dex.config".
 dex:
+  enabled: false
   resources:
     requests:
       cpu: 10m

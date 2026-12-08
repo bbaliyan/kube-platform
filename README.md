@@ -174,9 +174,48 @@ example `https://app.example.com/*`.
 - Each client gets the claim `groups` in its tokens. Map groups to roles in the
   service.
 - Only the realm and its static files are public. The admin console and the
-  `master` realm are not.
+  `master` realm are not. See [Administer Keycloak](#administer-keycloak).
 - Each workload that signs users in must resolve the host and trust the CA of its
   certificate.
+
+### Argo CD sign-in
+
+```yaml
+keycloak:
+  argocd:
+    adminGroup: admins
+    readOnlyGroup: viewers
+```
+
+If one of the two groups is set, Argo CD shows the button "Log in via Keycloak".
+It needs `clusterFqdnSuffix`. The platform adds the client `argocd`, so do not
+declare a client with that name.
+
+| Value | Meaning |
+|---|---|
+| `keycloak.argocd.adminGroup` | Group with the Argo CD role `admin`. |
+| `keycloak.argocd.readOnlyGroup` | Group with the role `readonly`. |
+| `keycloak.issuerCa` | CA that verifies `https://<host>`. Empty follows `certMode`. `public` or a base64 PEM when another certificate serves the host. |
+
+- A user in neither group can sign in but sees nothing.
+- The local `admin` account still works.
+- Argo CD renews the 5 minute token of Keycloak while the Keycloak session lasts.
+- Sign-out also ends the Keycloak session.
+- The pods of Argo CD must resolve `keycloak.host` and reach it on port 443.
+- trust-manager copies the public CA certificate to the ConfigMap
+  `keycloak-issuer-ca`. `argocd-server` trusts it next to the public CAs.
+- If sign-in fails with `certificate signed by unknown authority` just after you
+  turn it on, restart `argocd-server`.
+- The platform sets `url`, `oidc.config`, `policy.default`, `scopes` and
+  `policy.keycloak.csv`. These win over `platform-values/argocd.yaml`.
+  `argocdExtraConfigs` wins over them. Your own `policy.csv` still applies.
+- With a private CA, the platform also sets `server.env`, `server.volumes` and
+  `server.volumeMounts`. A list of yours in that file is replaced.
+- Sign-in with `argocd login --sso` is not set up.
+
+Dex is not installed. It runs only when `argocdExtraConfigs` sets
+`cm."dex.config"`. A `dex.config` in `platform-values/argocd.yaml` does not turn
+it on.
 
 ### The client secret
 
@@ -207,21 +246,30 @@ hand stays.
 If `keycloak.users` is empty but declared accounts exist, the sync fails and
 deletes nothing. So you cannot remove the last user: set `enabled: false` instead.
 
-### Reset a forgotten password
+### Administer Keycloak
 
-1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash`.
-2. Run `/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"`.
-3. Run `/opt/keycloak/bin/kcadm.sh set-password --config /tmp/kcadm -r <realm> --username <name> --temporary`.
+There is no admin web console. The platform publishes only the paths that sign-in
+needs. To administer Keycloak, use `kcadm.sh` in the Keycloak pod.
+
+Warning: do not delete the user `admin` of the `master` realm, and do not change
+its password. The realm Job signs in with it.
+
+To reset the password of a user:
+
+1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash` to open a shell in the pod.
+2. Run this command to sign in as `admin`:
+   `/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"`
+3. Run this command with the realm and the name of the user:
+   `/opt/keycloak/bin/kcadm.sh set-password --config /tmp/kcadm -r <realm> --username <name> --temporary`
 4. Enter the new temporary password at the prompt.
+
+The user must set a new password at the next sign-in.
 
 ### A rebuild of the cluster
 
 A rebuilt cluster has a new database and new Secrets. Every password that a user
 set is lost. Each user gets a new first password, and each client gets a new
 secret.
-
-Warning: the realm Job signs in as the user `admin` of the `master` realm. Do not
-delete that user or change its password.
 
 ### Turn it off
 
