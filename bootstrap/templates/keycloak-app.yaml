@@ -1,0 +1,89 @@
+{{- if .Values.keycloak.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak
+  namespace: argocd
+  annotations:
+    # After the storage provisioners and External Secrets (wave 0) and Traefik (wave 1).
+    argocd.argoproj.io/sync-wave: "2"
+    kube-stack/keep-resources-on-delete: its database holds the passwords that the users chose
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.platformRepoURL | quote }}
+    targetRevision: {{ .Values.platformRevision | quote }}
+    path: platform/keycloak
+    helm:
+      valuesObject:
+        host: {{ required "keycloak.host is required when keycloak.enabled is true" .Values.keycloak.host | quote }}
+        realm: {{ .Values.keycloak.realm | quote }}
+        users:
+          {{- toYaml .Values.keycloak.users | nindent 10 }}
+        clients:
+          {{- toYaml .Values.keycloak.clients | nindent 10 }}
+        database:
+          storageClassName: {{ required "keycloak.storageClassName is required when keycloak.enabled is true: name a StorageClass, for example one that storageProvisioners makes" .Values.keycloak.storageClassName | quote }}
+          storageSize: {{ .Values.keycloak.storageSize | quote }}
+        priorityClassName: platform
+        {{- with .Values.platformNodeSelector }}
+        nodeSelector:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keycloak
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        maxDuration: 5m
+{{- range .Values.keycloak.clients }}
+{{- $id := required "each client in keycloak.clients needs a clientId" .clientId }}
+{{- if and .secretNamespace (ne (toString .secretNamespace) "keycloak") }}
+---
+# One Application per client, so CreateNamespace makes a namespace that does not exist yet, and a
+# broken delivery does not stop the realm sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak-client-{{ $id }}
+  namespace: argocd
+  annotations:
+    # After keycloak, which generates the secret.
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ $.Values.platformRepoURL | quote }}
+    targetRevision: {{ $.Values.platformRevision | quote }}
+    path: platform/keycloak-client
+    helm:
+      valuesObject:
+        clientId: {{ $id | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .secretNamespace | quote }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        maxDuration: 5m
+{{- end }}
+{{- end }}
+{{- end }}

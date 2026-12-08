@@ -56,8 +56,8 @@ hooks:
 	git config core.hooksPath .githooks
 
 lint-scripts:
-	bash -n ci/*.sh ci/e2e/*.sh tests/*.sh .githooks/pre-commit
-	shellcheck -S warning ci/*.sh ci/e2e/*.sh tests/*.sh .githooks/pre-commit
+	bash -n ci/*.sh ci/e2e/*.sh tests/*.sh .githooks/pre-commit $(wildcard platform/keycloak/files/*.sh)
+	shellcheck -S warning ci/*.sh ci/e2e/*.sh tests/*.sh .githooks/pre-commit $(wildcard platform/keycloak/files/*.sh)
 
 lint-yaml:
 	yamllint -d '{extends: relaxed, rules: {line-length: disable}}' ci/clusters ci/e2e bootstrap/values.yaml platform/platform-versions/values.yaml

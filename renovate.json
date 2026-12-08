@@ -63,6 +63,15 @@
       "automerge": false
     },
     {
+      "description": "The identity provider holds the passwords, and a new Keycloak or Postgres release can change its database. A person merges each one.",
+      "matchPackageNames": [
+        "quay.io/keycloak/keycloak",
+        "quay.io/adorsys/keycloak-config-cli",
+        "docker.io/library/postgres"
+      ],
+      "automerge": false
+    },
+    {
       "description": "bootstrap/rendered holds the Argo CD and Cilium manifests that make boot-renders produces from these two chart versions, and CI fails if they differ. Renovate renders them again in the same branch. The helm version matches the one in the kube-devenv image. The runner must allow both commands (RENOVATE_ALLOWED_COMMANDS in bbaliyan/renovate-config).",
       "matchPackageNames": [
         "argo-cd",

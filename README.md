@@ -22,6 +22,7 @@ to already be there.
 | Private git repos | Argo CD repo credentials from that store; trust for a git server with an internal CA | `secretStoreType`; `trustedCaPemB64` + `argocdTlsCertHostname` |
 | Storage | AWS EBS, democratic-csi (TrueNAS iSCSI/NFS), Longhorn, local-path | `storageProvisioners` |
 | S3-compatible object storage | RustFS, one replica on one block volume | `rustfsEnabled` |
+| Single sign-on (OIDC) with declared users | Keycloak and its Postgres | `keycloak.enabled` |
 | Metrics, dashboards, alerts | Prometheus, Grafana, Alertmanager | always |
 | Logs | Loki, collected by Alloy | always |
 | Node autoscaling | cluster-autoscaler on AWS, with the cloud controller manager | `clusterAutoscalerEnabled` |
@@ -131,6 +132,94 @@ storage host, back it up there:
 
 A snapshot is crash-consistent: it holds the volume as it was at one moment,
 like a power cut. Verify a restore before you rely on it.
+
+## Sign-in with Keycloak
+
+With `keycloak.enabled`, the platform runs Keycloak with a small Postgres and one
+realm. You declare the users, groups and OIDC clients in values. The issuer is
+`https://<host>/realms/<realm>`.
+
+```yaml
+keycloak:
+  enabled: true
+  host: sso.example.com
+  storageClassName: local-path
+  users:
+    - {name: alice, email: alice@example.com, groups: [viewers]}
+  clients:
+    - clientId: example-app
+      redirectUris: [https://app.example.com/callback]
+      postLogoutRedirectUris: [https://app.example.com/]
+      secretNamespace: example-app
+```
+
+| Value | Meaning |
+|---|---|
+| `keycloak.host` | Public host name. Required. Traefik's default certificate must cover it. |
+| `keycloak.realm` | Realm name. Default `platform`. Not `master`. |
+| `keycloak.storageClassName` | StorageClass of the database volume. Required. |
+| `keycloak.storageSize` | Size of that volume. Default `2Gi`. |
+| `keycloak.users` | `{name, email, groups, firstName, lastName, enabled}`. `name` and `email` are required. |
+| `keycloak.clients` | `{clientId, redirectUris, postLogoutRedirectUris, secretNamespace}`. `clientId` and `redirectUris` are required. |
+
+User names and client IDs hold only lower case letters, digits and dashes.
+
+- External Secrets generates every password and client secret in the cluster.
+  Nothing secret is in values or Git.
+- [keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli) applies
+  the realm after each sync. It cannot delete users, so a small script in the same
+  Job deletes each user who left the values.
+- Each client gets the claim `groups` in its tokens. Map groups to roles in the
+  service.
+- Only the realm and its static files are public. The admin console and the
+  `master` realm are not.
+- Each workload that signs users in must resolve the host and trust the CA of its
+  certificate.
+
+### The client secret
+
+The Secret `keycloak-client-<clientId>` in the namespace `secretNamespace` holds
+`client-id` and `client-secret`. The platform creates the namespace if it does not
+exist. That namespace can read only this one Secret of the `keycloak` namespace.
+Without `secretNamespace`, the secret stays in the `keycloak` namespace.
+
+### Read the first password of a user
+
+1. Run `kubectl -n keycloak get secret keycloak-user-<name> -o jsonpath='{.data.password}' | base64 -d`.
+2. Give the password to the user over a safe channel.
+
+The user must set a new password at the first sign-in. A later sync does not
+change it. The Secret still holds the first password, which then no longer works.
+
+### Add, block or remove a user
+
+- To add a user, add an entry to `keycloak.users`. The user can sign in after
+  the sync.
+- To block a user, set `enabled: false`. The user keeps the password.
+- To remove a user, delete the entry. The sync deletes the account. If you add
+  the name again, it is a new account with a new first password.
+
+The platform deletes only accounts that it declared. An account that you made by
+hand stays.
+
+### Reset a forgotten password
+
+1. Run `kubectl -n keycloak exec -it deploy/keycloak -- bash`.
+2. Run `/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"`.
+3. Run `/opt/keycloak/bin/kcadm.sh set-password --config /tmp/kcadm -r <realm> --username <name> --temporary`.
+4. Enter the new temporary password at the prompt.
+
+### A rebuild of the cluster
+
+A rebuilt cluster has a new database and new Secrets. Every password that a user
+set is lost. Each user gets a new first password, and each client gets a new
+secret.
+
+Warning: the realm Job signs in as the user `admin` of the `master` realm. Do not
+delete that user or change its password.
+
+If you turn `keycloak.enabled` off, the `keycloak` Application and its resources
+stay. Delete them by hand if you do not want them.
 
 ## How it works
 

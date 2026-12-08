@@ -27,7 +27,9 @@
     - prometheus-operator/
     - thanos/
     - kiwigrid/
-  reason: Organisations of the Argo CD, Cilium, cert-manager, Prometheus, Thanos and kiwigrid projects.
+    - keycloak/
+    - adorsys/
+  reason: Organisations of the Argo CD, Cilium, cert-manager, Prometheus, Thanos, kiwigrid, Keycloak and keycloak-config-cli (adorsys) projects.
 - registry: ghcr.io
   repositories:
     - democratic-csi/

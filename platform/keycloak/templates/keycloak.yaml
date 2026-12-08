@@ -1,0 +1,103 @@
+{{- if eq .Values.realm "master" }}
+{{- fail "realm: master is the admin realm of Keycloak, use another name" }}
+{{- end }}
+{{- $host := required "host is required" .Values.host }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    {{- include "keycloak.labels" "keycloak" | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  replicas: 1
+  # One server with a local cache: two pods must not run at the same time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "keycloak.labels" "keycloak" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.labels" "keycloak" | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "keycloak.podSecurity" 1000 | nindent 8 }}
+      {{- include "keycloak.placement" . | nindent 6 }}
+      containers:
+        - name: keycloak
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          args: [start]
+          securityContext:
+            {{- include "keycloak.restricted" . | nindent 12 }}
+          env:
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: keycloak-db
+            - name: KC_DB_URL_DATABASE
+              value: keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: keycloak-db, key: password}
+            - name: KC_CACHE
+              value: local
+            - name: KC_HOSTNAME
+              value: "https://{{ $host }}"
+            # TLS ends at Traefik.
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            # Makes the admin only while the database is new. The realm Job signs in with it.
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: admin
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: keycloak-admin, key: password}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          # Without an optimized image Keycloak builds itself at each start, which is slow on a busy node: 10 minutes.
+          startupProbe:
+            httpGet: {path: /health/started, port: management}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health/ready, port: management}
+          livenessProbe:
+            httpGet: {path: /health/live, port: management}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+---
+# Only what a sign-in needs, as upstream advises: no admin console, no admin API and no master realm.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: keycloak
+spec:
+  entryPoints:
+    {{- toYaml .Values.entryPoints | nindent 4 }}
+  routes:
+    - match: Host(`{{ $host }}`) && (PathPrefix(`/realms/{{ .Values.realm }}/`) || PathPrefix(`/resources/`))
+      kind: Rule
+      services:
+        - name: keycloak
+          port: 8080
+  tls: {}

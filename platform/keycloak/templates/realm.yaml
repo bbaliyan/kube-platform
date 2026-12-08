@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+data:
+  realm.json: |
+    {{- include "keycloak.realm" . | nindent 4 }}
+  delete-removed-users.sh: |
+    {{- .Files.Get "files/delete-removed-users.sh" | nindent 4 }}
+---
+# keycloak-config-cli creates the realm and applies each later change. The realm import of Keycloak itself
+# skips a realm that exists, so it would ignore a new user. Users who left the values are deleted first, so a
+# new user can take their email.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-realm
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.labels" "keycloak-realm" | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "keycloak.podSecurity" 65534 | nindent 8 }}
+      {{- include "keycloak.placement" . | nindent 6 }}
+      initContainers:
+        - name: delete-removed-users
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: [bash, /config/delete-removed-users.sh]
+          securityContext:
+            {{- include "keycloak.restricted" . | nindent 12 }}
+          env:
+            - name: KEYCLOAK_URL
+              value: http://keycloak:8080
+            # kcadm reads the password from this variable, so it is not in the process arguments.
+            - name: KC_CLI_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: keycloak-admin, key: password}
+            - name: REALM
+              value: {{ .Values.realm | quote }}
+            {{- $declared := list }}
+            {{- range .Values.users }}
+            {{- $declared = append $declared .name }}
+            {{- end }}
+            - name: DECLARED_USERS
+              value: {{ join " " $declared | quote }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      containers:
+        - name: config-cli
+          image: "{{ .Values.configCli.image.repository }}:{{ .Values.configCli.image.tag }}"
+          securityContext:
+            {{- include "keycloak.restricted" . | nindent 12 }}
+          env:
+            - name: KEYCLOAK_URL
+              value: http://keycloak:8080
+            - name: KEYCLOAK_USER
+              value: admin
+            - name: KEYCLOAK_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: keycloak-admin, key: password}
+            - name: KEYCLOAK_AVAILABILITYCHECK_ENABLED
+              value: "true"
+            - name: IMPORT_FILES_LOCATIONS
+              value: /config/realm.json
+            - name: IMPORT_VARSUBSTITUTION_ENABLED
+              value: "true"
+            # Apply on every run, so a sync also repairs a change made by hand.
+            - name: IMPORT_CACHE_ENABLED
+              value: "false"
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            {{- if .Values.users }}
+            - name: passwords
+              mountPath: /passwords
+              readOnly: true
+            {{- end }}
+            {{- if .Values.clients }}
+            - name: client-secrets
+              mountPath: /client-secrets
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: keycloak-realm
+        {{- if .Values.users }}
+        - name: passwords
+          projected:
+            sources:
+              {{- range .Values.users }}
+              - secret:
+                  name: keycloak-user-{{ .name }}
+                  items:
+                    - {key: password, path: {{ .name | quote }}}
+              {{- end }}
+        {{- end }}
+        {{- if .Values.clients }}
+        - name: client-secrets
+          projected:
+            sources:
+              {{- range .Values.clients }}
+              - secret:
+                  name: keycloak-client-{{ .clientId }}
+                  items:
+                    - {key: client-secret, path: {{ .clientId | quote }}}
+              {{- end }}
+        {{- end }}

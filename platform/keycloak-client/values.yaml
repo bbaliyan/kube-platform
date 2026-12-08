@@ -1,0 +1,3 @@
+clientId: ""
+# The namespace that holds the Secret keycloak-client-<clientId> that this chart reads.
+keycloakNamespace: keycloak
