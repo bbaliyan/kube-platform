@@ -1,6 +1,8 @@
 {{- define "platform.argocdValues" -}}
 {{- $values := .Files.Get "argocd-values.yaml" | fromYaml -}}
+{{- if include "platform.argocdSso" . }}{{ $_ := mustMergeOverwrite $values.configs (include "platform.argocdSsoConfigs" . | fromYaml) }}{{ end -}}
 {{- $_ := mustMergeOverwrite $values.configs (deepCopy (.Values.argocdExtraConfigs | default dict)) -}}
+{{- if hasKey ($values.configs.cm | default dict) "dex.config" }}{{ $_ := set $values.dex "enabled" true }}{{ end -}}
 {{- with .Values.argocdControllerMemoryLimit }}{{ $_ := set $values.controller.resources.limits "memory" . }}{{ end -}}
 {{- $_ := set $values "global" (include "platform.placement" . | fromYaml) -}}
 {{ toYaml $values }}

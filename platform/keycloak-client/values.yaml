@@ -1,3 +1,6 @@
 clientId: ""
 # The namespace that holds the Secret keycloak-client-<clientId> that this chart reads.
 keycloakNamespace: keycloak
+secretLabels: {}
+# A ClusterIssuer. When set, the Secret keycloak-issuer-ca holds its CA certificate in ca.crt.
+caIssuerName: ""

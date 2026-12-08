@@ -178,6 +178,38 @@ example `https://app.example.com/*`.
 - Each workload that signs users in must resolve the host and trust the CA of its
   certificate.
 
+### Argo CD sign-in
+
+```yaml
+keycloak:
+  argocd:
+    adminGroup: admins
+    readOnlyGroup: viewers
+```
+
+If one of the two groups is set, Argo CD shows the button "Log in via Keycloak".
+It needs `clusterFqdnSuffix`. The platform adds the client `argocd`, so do not
+declare a client with that name.
+
+| Value | Meaning |
+|---|---|
+| `keycloak.argocd.adminGroup` | Group with the Argo CD role `admin`. |
+| `keycloak.argocd.readOnlyGroup` | Group with the role `readonly`. |
+| `keycloak.issuerCa` | CA that verifies `https://<host>`. Empty follows `certMode`. `public` or a base64 PEM when another certificate serves the host. |
+
+- A user in neither group can sign in but sees nothing.
+- The local `admin` account still works.
+- Sign-out also ends the Keycloak session.
+- The pods of Argo CD must resolve `keycloak.host` and reach it on port 443.
+- The platform sets `url`, `oidc.config`, `policy.default`, `scopes` and
+  `policy.keycloak.csv`. These win over `platform-values/argocd.yaml`.
+  `argocdExtraConfigs` wins over them. Your own `policy.csv` still applies.
+- Sign-in with `argocd login --sso` is not set up.
+
+Dex is not installed. It runs only when `argocdExtraConfigs` sets
+`cm."dex.config"`. A `dex.config` in `platform-values/argocd.yaml` does not turn
+it on.
+
 ### The client secret
 
 The Secret `keycloak-client-<clientId>` in the namespace `secretNamespace` holds

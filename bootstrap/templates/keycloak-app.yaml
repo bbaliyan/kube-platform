@@ -1,4 +1,5 @@
 {{- if .Values.keycloak.enabled }}
+{{- $clients := (include "platform.keycloakClients" . | fromYaml).clients }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,7 +24,7 @@ spec:
         users:
           {{- toYaml .Values.keycloak.users | nindent 10 }}
         clients:
-          {{- toYaml .Values.keycloak.clients | nindent 10 }}
+          {{- toYaml $clients | nindent 10 }}
         database:
           storageClassName: {{ required "keycloak.storageClassName is required when keycloak.enabled is true: name a StorageClass, for example one that storageProvisioners makes" .Values.keycloak.storageClassName | quote }}
           storageSize: {{ .Values.keycloak.storageSize | quote }}
@@ -46,7 +47,7 @@ spec:
       backoff:
         duration: 30s
         maxDuration: 5m
-{{- range .Values.keycloak.clients }}
+{{- range $clients }}
 {{- $id := required "each client in keycloak.clients needs a clientId" .clientId }}
 {{- if and .secretNamespace (ne (toString .secretNamespace) "keycloak") }}
 ---
@@ -71,6 +72,13 @@ spec:
     helm:
       valuesObject:
         clientId: {{ $id | quote }}
+        {{- with .secretLabels }}
+        secretLabels:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .caIssuerName }}
+        caIssuerName: {{ . | quote }}
+        {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: {{ .secretNamespace | quote }}

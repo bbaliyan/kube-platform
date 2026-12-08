@@ -10,6 +10,75 @@ nodeSelector:
 priorityClassName: platform
 {{- end }}
 
+{{/* Non-empty when Argo CD signs users in through Keycloak: a group has a role. */}}
+{{- define "platform.argocdSso" -}}
+{{- with .Values.keycloak }}
+{{- if and .enabled (or .argocd.adminGroup .argocd.readOnlyGroup) }}true{{ end }}
+{{- end }}
+{{- end }}
+
+{{/* The CA that verifies https://<keycloak.host>: "platform", "public" or a base64 PEM. */}}
+{{- define "platform.issuerCa" -}}
+{{- .Values.keycloak.issuerCa | default (ternary "public" "platform" (eq .Values.certMode "acme")) -}}
+{{- end }}
+
+{{- define "platform.fqdnSuffix" -}}
+{{- required "clusterFqdnSuffix is required for sign-in through Keycloak" .Values.clusterFqdnSuffix -}}
+{{- end }}
+
+{{/* A group name goes into policy lines and expressions, so it holds no quote and no comma. */}}
+{{- define "platform.checkGroup" -}}
+{{- if regexMatch `[,'"
+]` . }}{{ fail (printf "group %q: do not use a comma or a quote in a group name" .) }}{{ end -}}
+{{- end }}
+
+{{/* configs of the argo-cd chart for the sign-in through Keycloak. */}}
+{{- define "platform.argocdSsoConfigs" -}}
+{{- $issuer := printf "https://%s/realms/%s" .Values.keycloak.host .Values.keycloak.realm }}
+{{- $oidc := dict
+  "name" "Keycloak"
+  "issuer" $issuer
+  "clientID" "argocd"
+  "clientSecret" "$keycloak-client-argocd:client-secret"
+  "logoutURL" (printf "%s/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri={{logoutRedirectURL}}" $issuer) }}
+{{- $ca := include "platform.issuerCa" . }}
+{{- if eq $ca "platform" }}
+{{- $_ := set $oidc "rootCA" "$keycloak-issuer-ca:ca.crt" }}
+{{- else if ne $ca "public" }}
+{{- $_ := set $oidc "rootCA" ($ca | b64dec) }}
+{{- end }}
+{{- $policy := "" }}
+{{- range $role, $group := dict "admin" .Values.keycloak.argocd.adminGroup "readonly" .Values.keycloak.argocd.readOnlyGroup }}
+{{- with $group }}
+{{- include "platform.checkGroup" . }}
+{{- $policy = printf "%sg, %s, role:%s\n" $policy . $role }}
+{{- end }}
+{{- end }}
+{{- dict
+  "cm" (dict "url" (printf "https://argocd.%s" (include "platform.fqdnSuffix" .)) "oidc.config" (toYaml $oidc))
+  "rbac" (dict "policy.default" "" "scopes" "[groups]" "policy.keycloak.csv" $policy)
+  | toYaml }}
+{{- end }}
+
+{{/* keycloak.clients, plus the clients of the platform services that sign in through Keycloak. */}}
+{{- define "platform.keycloakClients" -}}
+{{- $clients := .Values.keycloak.clients }}
+{{- if include "platform.argocdSso" . }}
+{{- $url := printf "https://argocd.%s" (include "platform.fqdnSuffix" .) }}
+{{- $argocd := dict
+  "clientId" "argocd"
+  "redirectUris" (list (printf "%s/auth/callback" $url))
+  "postLogoutRedirectUris" (list $url)
+  "secretNamespace" "argocd"
+  "secretLabels" (dict "app.kubernetes.io/part-of" "argocd") }}
+{{- if eq (include "platform.issuerCa" .) "platform" }}
+{{- $_ := set $argocd "caIssuerName" .Values.pkiIssuerName }}
+{{- end }}
+{{- $clients = append $clients $argocd }}
+{{- end }}
+{{- dict "clients" $clients | toYaml }}
+{{- end }}
+
 {{/*
 Second source of a component Application: the workloads repo, referenced as
 $workloads so the component can read platform-values/<component>.yaml from it.

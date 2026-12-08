@@ -48,6 +48,9 @@ spec:
             storageClassName: local-path
             users:
               - {name: alice, email: alice@example.test, groups: [viewers]}
+            argocd:
+              adminGroup: admins
+              readOnlyGroup: viewers
             clients:
               - clientId: example-app
                 redirectUris: [https://app.kind.test/callback]
