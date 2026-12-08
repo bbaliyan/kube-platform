@@ -93,7 +93,7 @@ spec:
               mountPath: /passwords
               readOnly: true
             {{- end }}
-            {{- if .Values.clients }}
+            {{- if (include "keycloak.clients" . | fromYaml).clients }}
             - name: client-secrets
               mountPath: /client-secrets
               readOnly: true
@@ -113,11 +113,11 @@ spec:
                     - {key: password, path: {{ .name | quote }}}
               {{- end }}
         {{- end }}
-        {{- if .Values.clients }}
+        {{- if (include "keycloak.clients" . | fromYaml).clients }}
         - name: client-secrets
           projected:
             sources:
-              {{- range .Values.clients }}
+              {{- range (include "keycloak.clients" . | fromYaml).clients }}
               - secret:
                   name: keycloak-client-{{ .clientId }}
                   items:

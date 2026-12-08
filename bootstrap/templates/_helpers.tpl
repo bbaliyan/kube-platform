@@ -31,11 +31,15 @@ priorityClassName: platform
 {{- end }}
 {{- dict
   "url" (printf "https://grafana.%s" (include "platform.fqdnSuffix" .))
-  "issuer" (printf "https://%s/realms/%s" (required "keycloak.host is required when keycloak.enabled is true" .Values.keycloak.host) .Values.keycloak.realm)
+  "issuer" (printf "https://%s/realms/%s" (include "platform.keycloakHost" .) .Values.keycloak.realm)
   "privateCa" (ne (include "platform.issuerCa" .) "public")
   "adminGroup" .Values.keycloak.grafana.adminGroup
   "viewerGroup" .Values.keycloak.grafana.viewerGroup
   | toYaml }}
+{{- end }}
+
+{{- define "platform.keycloakHost" -}}
+{{- .Values.keycloak.host | default (printf "sso.%s" (include "platform.fqdnSuffix" .)) -}}
 {{- end }}
 
 {{/* The CA that verifies https://<keycloak.host>: "platform", "public" or a base64 PEM. */}}
@@ -78,7 +82,7 @@ trust-manager sources. No namespace when the public CAs verify the host.
 
 {{/* configs of the argo-cd chart for the sign-in through Keycloak. */}}
 {{- define "platform.argocdSsoConfigs" -}}
-{{- $issuer := printf "https://%s/realms/%s" .Values.keycloak.host .Values.keycloak.realm }}
+{{- $issuer := printf "https://%s/realms/%s" (include "platform.keycloakHost" .) .Values.keycloak.realm }}
 {{- $oidc := dict
   "name" "Keycloak"
   "issuer" $issuer
@@ -99,9 +103,9 @@ trust-manager sources. No namespace when the public CAs verify the host.
   | toYaml }}
 {{- end }}
 
-{{/* keycloak.clients, plus the clients of the platform services that sign in through Keycloak. */}}
+{{/* The clients of the platform services that sign in through Keycloak. */}}
 {{- define "platform.keycloakClients" -}}
-{{- $clients := .Values.keycloak.clients }}
+{{- $clients := list }}
 {{- if include "platform.argocdSso" . }}
 {{- $url := printf "https://argocd.%s" (include "platform.fqdnSuffix" .) }}
 {{- $argocd := dict
@@ -114,13 +118,11 @@ trust-manager sources. No namespace when the public CAs verify the host.
 {{- end }}
 {{- if include "platform.grafanaSso" . }}
 {{- $url := printf "https://grafana.%s" (include "platform.fqdnSuffix" .) }}
-{{- /* The Grafana pod needs this Secret to start, and the observability sync wave waits for that pod. */}}
 {{- $clients = append $clients (dict
   "clientId" "grafana"
   "redirectUris" (list (printf "%s/login/generic_oauth" $url))
   "postLogoutRedirectUris" (list (printf "%s/login" $url))
-  "secretNamespace" "prometheus"
-  "syncWave" "2") }}
+  "secretNamespace" "prometheus") }}
 {{- end }}
 {{- dict "clients" $clients | toYaml }}
 {{- end }}

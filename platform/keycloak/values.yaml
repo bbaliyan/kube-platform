@@ -6,9 +6,13 @@ realm: platform
 
 # {name, email, groups: [], firstName, lastName, enabled}. A group exists while a user lists it.
 users: []
-# Confidential OIDC clients: {clientId, redirectUris: [], postLogoutRedirectUris: []}.
-# The secret of each client is in the Secret keycloak-client-<clientId>.
+# Confidential OIDC clients: {clientId, redirectUris: [], postLogoutRedirectUris: [], secretNamespace}.
+# The secret of each client is in the Secret keycloak-client-<clientId>, and with secretNamespace
+# also in that namespace.
 clients: []
+# Set by the platform: the clients of its own services, and where the client chart comes from.
+platformClients: []
+platformSource: {repoURL: "", targetRevision: ""}
 
 # Each digest pins the multi-arch index (amd64 and arm64) of its tag.
 image:

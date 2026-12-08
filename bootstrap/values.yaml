@@ -62,32 +62,28 @@ rustfsBuckets: []                # e.g. [{name: substrate-snapshots}]; see the R
 # the README.
 keycloak:
   enabled: false
-  host: ""               # e.g. sso.example.com; Traefik's default certificate must cover it
+  host: ""               # default sso.<clusterFqdnSuffix>; Traefik's default certificate must cover it
   realm: platform        # the issuer is https://<host>/realms/<realm>
-  storageClassName: ""   # StorageClass of the database volume
-  storageSize: 2Gi
-  # {name, email, groups: [], firstName, lastName, enabled}. A group exists while a user lists it.
-  users: []
-  # {clientId, redirectUris: [], postLogoutRedirectUris: [], secretNamespace}. The
-  # namespace gets the Secret keycloak-client-<clientId> (keys client-id, client-secret).
-  clients: []
+  # Values of platform/keycloak: users, clients and database.storageClassName.
+  # A cluster with a workloads repo puts them in platform-values/keycloak.yaml.
+  helmValues: {}
   # The CA that the services use to verify https://<host>. Empty follows certMode:
   # the CA of pkiIssuerName (selfsigned, byo) or the public CAs (acme). Set
   # "public" or a base64 PEM when another certificate serves the host, for
   # example when TLS ends before Traefik.
   issuerCa: ""
-  # Argo CD signs users in through Keycloak when one of these groups is set. It
+  # Argo CD signs users in through Keycloak while one of these groups is set. It
   # needs clusterFqdnSuffix and adds the client "argocd". A user in neither group
   # sees nothing. The local admin account still works.
   argocd:
-    adminGroup: ""
-    readOnlyGroup: ""
-  # Grafana signs users in through Keycloak when one of these groups is set. It
+    adminGroup: platform-admins
+    readOnlyGroup: platform-viewers
+  # Grafana signs users in through Keycloak while one of these groups is set. It
   # needs clusterFqdnSuffix and adds the client "grafana". A user in neither
   # group is refused. The local admin account still works.
   grafana:
-    adminGroup: ""
-    viewerGroup: ""
+    adminGroup: platform-admins
+    viewerGroup: platform-viewers
 # One JSON line per request on Traefik's stdout, which the log collector ships.
 # On by default: an ingress failure is only visible in a log that was already
 # on when it happened. Set false to save log volume on a cluster with heavy traffic.

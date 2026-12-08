@@ -136,31 +136,42 @@ like a power cut. Verify a restore before you rely on it.
 ## Sign-in with Keycloak
 
 With `keycloak.enabled`, the platform runs Keycloak with a small Postgres and one
-realm. You declare the users, groups and OIDC clients in values. The issuer is
-`https://<host>/realms/<realm>`.
+realm. The issuer is `https://<host>/realms/<realm>`.
 
 ```yaml
+# platform values of the cluster
 keycloak:
   enabled: true
-  host: sso.example.com
-  storageClassName: local-path
-  users:
-    - {name: alice, email: alice@example.com, groups: [viewers]}
-  clients:
-    - clientId: example-app
-      redirectUris: [https://app.example.com/callback]
-      postLogoutRedirectUris: [https://app.example.com/]
-      secretNamespace: example-app
 ```
 
-| Value | Meaning |
+Declare the users and clients in `platform-values/keycloak.yaml` of the workloads
+repo. A merge there reaches a running cluster at the next sync.
+
+```yaml
+# platform-values/keycloak.yaml
+database:
+  storageClassName: local-path
+users:
+  - {name: alice, email: alice@example.com, groups: [platform-viewers]}
+clients:
+  - clientId: example-app
+    redirectUris: [https://app.example.com/callback]
+    postLogoutRedirectUris: [https://app.example.com/]
+    secretNamespace: example-app
+```
+
+| Platform value | Meaning |
 |---|---|
-| `keycloak.host` | Public host name. Required. Traefik's default certificate must cover it. |
+| `keycloak.host` | Public host name. Default `sso.<clusterFqdnSuffix>`. Traefik's default certificate must cover it. |
 | `keycloak.realm` | Realm name. Default `platform`. Not `master`. |
-| `keycloak.storageClassName` | StorageClass of the database volume. Required. |
-| `keycloak.storageSize` | Size of that volume. Default `2Gi`. |
-| `keycloak.users` | `{name, email, groups, firstName, lastName, enabled}`. `name` and `email` are required. |
-| `keycloak.clients` | `{clientId, redirectUris, postLogoutRedirectUris, secretNamespace}`. `clientId` and `redirectUris` are required. |
+| `keycloak.helmValues` | The values of the file above, for a cluster with no workloads repo. They win over the file. |
+
+| Value in the file | Meaning |
+|---|---|
+| `database.storageClassName` | StorageClass of the database volume. Required. |
+| `database.storageSize` | Size of that volume. Default `2Gi`. |
+| `users` | `{name, email, groups, firstName, lastName, enabled}`. `name` and `email` are required. |
+| `clients` | `{clientId, redirectUris, postLogoutRedirectUris, secretNamespace}`. `clientId` and `redirectUris` are required. |
 
 User names, client IDs and the realm name hold only lower case letters, digits and
 dashes. In a redirect URI, a `*` is allowed only as the last path segment, for
@@ -183,11 +194,11 @@ example `https://app.example.com/*`.
 ```yaml
 keycloak:
   argocd:
-    adminGroup: admins
-    readOnlyGroup: viewers
+    adminGroup: platform-admins        # the default
+    readOnlyGroup: platform-viewers   # the default
 ```
 
-If one of the two groups is set, Argo CD shows the button "Log in via Keycloak".
+While one of the two groups is set, Argo CD shows the button "Log in via Keycloak".
 It needs `clusterFqdnSuffix`. The platform adds the client `argocd`, so do not
 declare a client with that name.
 
@@ -222,11 +233,11 @@ it on.
 ```yaml
 keycloak:
   grafana:
-    adminGroup: admins
-    viewerGroup: viewers
+    adminGroup: platform-admins     # the default
+    viewerGroup: platform-viewers  # the default
 ```
 
-If one of the two groups is set, Grafana shows the button "Sign in with Keycloak".
+While one of the two groups is set, Grafana shows the button "Sign in with Keycloak".
 It needs `clusterFqdnSuffix`. The platform adds the client `grafana`, so do not
 declare a client with that name.
 
@@ -262,7 +273,7 @@ change it. The Secret still holds the first password, which then no longer works
 
 ### Add, block or remove a user
 
-- To add a user, add an entry to `keycloak.users`. The user can sign in after
+- To add a user, add an entry to `users` in the file. The user can sign in after
   the sync.
 - To block a user, set `enabled: false`. The user keeps the password.
 - To remove a user, delete the entry. The sync deletes the account. If you add
@@ -271,7 +282,7 @@ change it. The Secret still holds the first password, which then no longer works
 The platform deletes only accounts that it declared. An account that you made by
 hand stays.
 
-If `keycloak.users` is empty but declared accounts exist, the sync fails and
+If `users` is empty but declared accounts exist, the sync fails and
 deletes nothing. So you cannot remove the last user: set `enabled: false` instead.
 
 ### Administer Keycloak

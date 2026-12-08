@@ -58,9 +58,7 @@ spec:
         name: data
       spec:
         accessModes: [ReadWriteOnce]
-        {{- with .Values.database.storageClassName }}
-        storageClassName: {{ . }}
-        {{- end }}
+        storageClassName: {{ required "database.storageClassName is required: set it in platform-values/keycloak.yaml or keycloak.helmValues" .Values.database.storageClassName }}
         resources:
           requests:
             storage: {{ .Values.database.storageSize }}
