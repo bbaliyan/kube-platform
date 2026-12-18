@@ -26,10 +26,10 @@
 k8sVersion: v1.37.3+rke2r1
 
 # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
-argocdVersion: 10.20.6
+argocdVersion: 10.20.12
 
 # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io/
-ciliumVersion: 1.20.5
+ciliumVersion: 1.20.6
 
 # renovate: datasource=helm depName=cluster-autoscaler registryUrl=https://kubernetes.github.io/autoscaler
 clusterAutoscalerVersion: "9.61.0"
