@@ -2,14 +2,11 @@
 # turns each node's own disk into a CSI-backed StorageClass, replicating
 # across nodes when more than one is available.
 #
-# Host prerequisite NOT yet handled by kube-compute's cloud-init template:
-# Longhorn requires open-iscsi (iscsiadm) on every node, and nfs-common for
-# RWX volumes. AlmaLinux 10's minimal image ships neither. Volume attach will
-# fail until the node has these installed — same class of gap as the
-# nft_compat/kernel-modules-extra fix already made for Cilium. Not fixed here
-# since cluster-1 uses democratic-csi, not Longhorn; whoever picks Longhorn
-# for a real cluster needs to add iscsi-initiator-utils/nfs-utils to stage-0
-# first.
+# Not tested on a real cluster. What the node image must hold:
+# - iscsi-initiator-utils, with iscsid running, for every volume. The Proxmox image of
+#   kube-images has it. The AWS image does not.
+# - nfs-utils, for RWX volumes only. Neither image has it.
+# Volume attach fails on a node without them.
 #
 # Nested under "longhorn" because that's the Helm dependency's release name
 # (values for a subchart must be namespaced under it, not top-level).

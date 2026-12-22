@@ -20,7 +20,7 @@ to already be there.
 | Trusting an internal CA | trust-manager, distributing your CA to every namespace | `trustedCaPemB64` |
 | Secrets | External Secrets, reading Vault, AWS SSM or Azure Key Vault | store: `secretStoreType` |
 | Private git repos | Argo CD repo credentials from that store; trust for a git server with an internal CA | `secretStoreType`; `trustedCaPemB64` + `argocdTlsCertHostname` |
-| Storage | AWS EBS, democratic-csi (TrueNAS iSCSI/NFS), Longhorn, local-path | `storageProvisioners` |
+| Storage | AWS EBS, democratic-csi (TrueNAS iSCSI/NFS), local-path, Longhorn (not tested on a real cluster, see its [values](platform/storage-provisioner/longhorn/values.yaml)) | `storageProvisioners` |
 | S3-compatible object storage | RustFS, one replica on one block volume | `rustfsEnabled` |
 | Single sign-on (OIDC) with declared users | Keycloak and its Postgres | `keycloak.enabled` |
 | Metrics, dashboards, alerts | Prometheus, Grafana, Alertmanager | always |
