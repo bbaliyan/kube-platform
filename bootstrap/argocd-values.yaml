@@ -8,6 +8,9 @@ configs:
     timeout.reconciliation.jitter: 10s
     # The health of a child Application is the health of its resources, so a sync wave
     # of Applications waits for the previous wave. Argo CD does not do this by default.
+    # Resource health alone is not enough: Argo CD ignores Missing resources and running
+    # hooks, so a child reads Healthy before its first sync and while a hook Job still runs.
+    # An automated child is therefore Progressing until its sync ends.
     # An Application with no automated sync and no resources yet is Missing by design
     # (for example system-upgrade-plans, which an operator syncs by hand), and counts as healthy.
     resource.customizations.health.argoproj.io_Application: |
@@ -20,7 +23,16 @@ configs:
           hs.message = obj.status.health.message
         end
         local automated = obj.spec ~= nil and obj.spec.syncPolicy ~= nil and obj.spec.syncPolicy.automated ~= nil
-        if hs.status == "Missing" and not automated then
+        local operation = obj.status.operationState
+        if automated then
+          if operation ~= nil and operation.phase == "Running" then
+            hs.status = "Progressing"
+            hs.message = "The sync is running"
+          elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status ~= "Synced") then
+            hs.status = "Progressing"
+            hs.message = "Waiting for the first sync"
+          end
+        elseif hs.status == "Missing" then
           hs.status = "Healthy"
           hs.message = "Not synced yet: this Application has no automated sync"
         end

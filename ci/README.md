@@ -291,7 +291,9 @@ to `main` is a promotion candidate:
    CD answers through Traefik with the platform's certificate, and the
    platform's own Prometheus has no warning or critical alert pending or
    firing, no scrape target down and no rule failing (`e2e/alerts.py`; a
-   few are expected on kind, listed there). It fails as
+   few are expected on kind, listed there). The health rule of child
+   Applications gives the expected result for each state
+   (`e2e/application_health.py`). It fails as
    soon as something is known to be broken: a sync out of retries or an
    image that doesn't exist at once, other errors once they outlast what a
    healthy bring-up goes through (`GRACE` in `e2e/wait.py`). Files in
