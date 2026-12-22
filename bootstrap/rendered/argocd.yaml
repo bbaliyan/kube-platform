@@ -330,7 +330,7 @@ data:
         if operation ~= nil and operation.phase == "Running" then
           hs.status = "Progressing"
           hs.message = "The sync is running"
-        elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status ~= "Synced") then
+        elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status == nil or obj.status.sync.status == "OutOfSync") then
           hs.status = "Progressing"
           hs.message = "Waiting for the first sync"
         end
@@ -35741,7 +35741,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 7956641c4d20fc34740bc4e879a276a9944835974312e6f04fb018672c6793d2
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: repo-server
         app.kubernetes.io/instance: argocd
@@ -36218,7 +36218,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 7956641c4d20fc34740bc4e879a276a9944835974312e6f04fb018672c6793d2
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: server
         app.kubernetes.io/instance: argocd
@@ -36824,7 +36824,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 7956641c4d20fc34740bc4e879a276a9944835974312e6f04fb018672c6793d2
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: application-controller
         app.kubernetes.io/instance: argocd

@@ -27,7 +27,7 @@ CASES = {
     "no status yet": (AUTOMATED, None, "Progressing"),
     "never synced, resources missing": (AUTOMATED, status("Missing", "OutOfSync"), "Progressing"),
     "never synced, reads healthy": (AUTOMATED, status("Healthy", "OutOfSync"), "Progressing"),
-    "cannot render on the first try": (AUTOMATED, status("Healthy", "Unknown"), "Progressing"),
+    "cannot render, needs a later wave": (AUTOMATED, status("Healthy", "Unknown"), "Healthy"),
     "nothing to sync": (AUTOMATED, status("Healthy", "Synced"), "Healthy"),
     "sync hook running": (AUTOMATED, status("Healthy", "OutOfSync", "Running"), "Progressing"),
     "synced": (AUTOMATED, status("Healthy", "Synced", "Succeeded"), "Healthy"),

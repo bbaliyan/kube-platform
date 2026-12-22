@@ -11,6 +11,8 @@ configs:
     # Resource health alone is not enough: Argo CD ignores Missing resources and running
     # hooks, so a child reads Healthy before its first sync and while a hook Job still runs.
     # An automated child is therefore Progressing until its sync ends.
+    # A child that Argo CD cannot render is Unknown and never starts a sync. It does not hold the
+    # wave, because it can need a later one: Cilium renders only when the ServiceMonitor CRD exists.
     # An Application with no automated sync and no resources yet is Missing by design
     # (for example system-upgrade-plans, which an operator syncs by hand), and counts as healthy.
     resource.customizations.health.argoproj.io_Application: |
@@ -28,7 +30,7 @@ configs:
           if operation ~= nil and operation.phase == "Running" then
             hs.status = "Progressing"
             hs.message = "The sync is running"
-          elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status ~= "Synced") then
+          elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status == nil or obj.status.sync.status == "OutOfSync") then
             hs.status = "Progressing"
             hs.message = "Waiting for the first sync"
           end
