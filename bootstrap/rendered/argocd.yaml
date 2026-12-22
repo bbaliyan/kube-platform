@@ -325,7 +325,16 @@ data:
         hs.message = obj.status.health.message
       end
       local automated = obj.spec ~= nil and obj.spec.syncPolicy ~= nil and obj.spec.syncPolicy.automated ~= nil
-      if hs.status == "Missing" and not automated then
+      local operation = obj.status.operationState
+      if automated then
+        if operation ~= nil and operation.phase == "Running" then
+          hs.status = "Progressing"
+          hs.message = "The sync is running"
+        elseif operation == nil and (obj.status.sync == nil or obj.status.sync.status == nil or obj.status.sync.status == "OutOfSync") then
+          hs.status = "Progressing"
+          hs.message = "Waiting for the first sync"
+        end
+      elseif hs.status == "Missing" then
         hs.status = "Healthy"
         hs.message = "Not synced yet: this Application has no automated sync"
       end
@@ -35732,7 +35741,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 9fcdfcc40f4261867606b6a7f6c0cbf3785ddb39ec6f7ee21266e52edfde08e6
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: repo-server
         app.kubernetes.io/instance: argocd
@@ -36209,7 +36218,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 9fcdfcc40f4261867606b6a7f6c0cbf3785ddb39ec6f7ee21266e52edfde08e6
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: server
         app.kubernetes.io/instance: argocd
@@ -36815,7 +36824,7 @@ spec:
     metadata:
       annotations:
         checksum/cmd-params: 6c9cb851053d64535cbf9958b67194aecbad6753d94613a10c6762a67ada7c4c
-        checksum/cm: 9fcdfcc40f4261867606b6a7f6c0cbf3785ddb39ec6f7ee21266e52edfde08e6
+        checksum/cm: 6e3fff020b3c8577b2f2886dd7898b6845b78d246a9513cf1fdc29ae1c2d3b7a
       labels:
         app.kubernetes.io/component: application-controller
         app.kubernetes.io/instance: argocd

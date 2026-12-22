@@ -103,6 +103,9 @@ kubectl -n rustfs-e2e create secret generic rustfs-root   --from-literal=access-
 # backstop for a hang.
 python3 ci/e2e/wait.py 600
 
+# The health rule that makes a sync wave wait for the child Applications before it.
+python3 ci/e2e/application_health.py
+
 # RustFS serves the S3 API with the keys External Secrets made.
 # Create a bucket, put one object and get it back, as the consumer's bucket Job does.
 # No client image: curl signs the S3 requests itself, so the candidate adds no image to scan.
