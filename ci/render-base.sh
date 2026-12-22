@@ -21,7 +21,7 @@ git worktree add -q --detach "$tree/src" "$base" || { echo "render-base: cannot 
 # Render both sides with this branch's ci/, so a change to the harness itself
 # does not show up as a manifest diff.
 rm -rf "$tree/src/ci"
-cp -r ci "$tree/src/ci"
+cp -R ci "$tree/src/ci"
 
 # Only a complete render is kept, so a partial one cannot pose as the base.
 if python3 ci/render.py "$tree/src" out/base.tmp; then
