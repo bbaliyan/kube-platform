@@ -459,7 +459,9 @@ them as usual. The exemptions a run used are in the job summary and in
 The ID, the reason and the date are all required. The date must be within
 90 days of today. `make check-trivyignore` (part of `make test-commit`) fails
 on an expired or incomplete entry. The gate applies the file itself, so an
-ignored finding stays visible in the record.
+ignored finding stays visible in the record. The `report` job of the Stable
+watch runs `make warn-ignore-expiry` every day. It makes the run red when an entry
+expires within 14 days.
 
 An ignore entry can silence a KEV finding. It is also the only way out when
 `stable` holds a KEV finding, because the KEV rule blocks even a promotion that

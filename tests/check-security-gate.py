@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -369,18 +369,20 @@ class IgnoreFile(unittest.TestCase):
         self.assertIn("more than 90 days", problems[0])
 
     def test_the_ignore_file_of_the_repo_exempts_busybox_with_a_reason_and_a_short_expiry(self):
-        _, images, problems = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", TODAY)
+        today = datetime.now(timezone.utc).date()
+        _, images, problems = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", today)
         self.assertEqual(problems, [])
         self.assertTrue(images["docker.io/library/busybox"])
         text = (ROOT / "ci/security-gate.trivyignore").read_text(encoding="utf-8")
         expiry = next(l for l in text.splitlines() if "library/busybox" in l).split("exp:")[1].split()[0]
-        self.assertLessEqual((date.fromisoformat(expiry) - TODAY).days, 90)
+        self.assertLessEqual((date.fromisoformat(expiry) - today).days, 90)
 
     def test_the_busybox_exemption_matches_a_digest_reference_of_the_record(self):
         busybox = {"reference": "docker.io/library/busybox@sha256:" + "5" * 64, "digest": "sha256:" + "5" * 64,
                    "digestSource": "registry", "sources": ["rendered", "runtime"],
                    "runtimeDigests": [], "runtimeDiffers": False}
-        _, images, _ = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", TODAY)
+        _, images, _ = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore",
+                                                datetime.now(timezone.utc).date())
         out, reasons = decide(record(busybox), scan_of(empty_result(busybox)), baseline=None, exempt=images)
         self.assertEqual(reasons, [])
         self.assertEqual([e["image"] for e in out["scan"]["exemptions"]], ["docker.io/library/busybox"])
@@ -571,6 +573,16 @@ class MakeTarget(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("--no-baseline", res.stdout)
 
+    def test_the_warning_fails_only_for_an_entry_that_expires_within_14_days(self):
+        today = datetime.now(timezone.utc).date()
+        for days, fails in ((14, True), (15, False)):
+            with self.subTest(days=days), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp, "ignore")
+                path.write_text(f"CVE-2026-0001 exp:{today + timedelta(days=days)} reason:x\n", encoding="utf-8")
+                res = self.make("warn-ignore-expiry", f"TRIVYIGNORE={path}")
+                self.assertEqual(res.returncode != 0, fails, res.stdout + res.stderr)
+                self.assertEqual("::warning::" in res.stdout, fails)
+                self.assertEqual(self.make("check-trivyignore", f"TRIVYIGNORE={path}").returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()
