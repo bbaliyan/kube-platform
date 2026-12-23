@@ -23,8 +23,10 @@ tmp="$(mktemp -d)"
 # Its own kubeconfig, so no kubectl call here can reach another cluster.
 export KUBECONFIG="$tmp/kubeconfig"
 kind_bin="${KIND:-$tmp/kind}"
-# Its own name, so create, load, export and delete can reach no other kind cluster.
-export KIND_CLUSTER_NAME=kube-platform-e2e
+# Its own name, so create, load, export and delete reach no other kind cluster.
+# A caller that runs several at once gives each run a name.
+export KIND_CLUSTER_NAME="${KIND_CLUSTER_NAME:-kube-platform-e2e}"
+created=
 port_forward=
 
 report_state() {
@@ -38,7 +40,7 @@ cleanup() {
   status=$?
   [ -z "$port_forward" ] || kill "$port_forward" 2>/dev/null || true
   [ "$status" -eq 0 ] || report_state
-  [ "${KEEP_CLUSTER:-0}" = 1 ] || "$kind_bin" delete cluster >/dev/null 2>&1 || true
+  [ -z "$created" ] || [ "${KEEP_CLUSTER:-0}" = 1 ] || "$kind_bin" delete cluster >/dev/null 2>&1 || true
   rm -rf "$tmp"
   exit "$status"
 }
@@ -51,6 +53,7 @@ if [ -z "${KIND:-}" ]; then
 fi
 "$kind_bin" create cluster --config ci/e2e/kind-config.yaml \
   --image "kindest/node:${kind_node_version}" --wait 0s
+created=1
 
 # What a node's first boot installs before Argo CD takes over: Cilium and Argo CD
 # as plain manifests. With GENESIS_REF set, at that commit's versions (Cilium

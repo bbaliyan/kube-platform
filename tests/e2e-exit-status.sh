@@ -42,7 +42,7 @@ export PATH="$work/bin:$PATH" KIND="$work/bin/kind" LOG="$work/log"
 unset KIND_CLUSTER_NAME GENESIS_REF KEEP_CLUSTER RUNTIME_IMAGES_OUT
 
 failed=0
-check() { # fault, expected: zero or nonzero
+check() { # fault, expected: zero or nonzero, the clusters it must delete
   local status=0
   : >"$LOG"
   FAULT="$1" "$work/repo/ci/e2e/run.sh" </dev/null >"$work/out" 2>&1 || status=$?
@@ -51,14 +51,17 @@ check() { # fault, expected: zero or nonzero
   else
     echo "FAIL $1: exit $status, expected $2"; tail -5 "$work/out"; failed=1
   fi
-  if [ "$(sort -u "$LOG")" != "delete kube-platform-e2e" ]; then
-    echo "FAIL $1: deletes '$(cat "$LOG")', expected only its own cluster"; failed=1
+  if [ "$(sort -u "$LOG")" != "$3" ]; then
+    echo "FAIL $1: '$(cat "$LOG")', expected '$3'"; failed=1
   fi
 }
 
-check none zero
-check create nonzero
-check upload nonzero
-check body nonzero
-check forward nonzero
+own='delete kube-platform-e2e'
+check none zero "$own"
+# A create that fails may mean that the cluster is another run's.
+check create nonzero ''
+check upload nonzero "$own"
+check body nonzero "$own"
+check forward nonzero "$own"
+KIND_CLUSTER_NAME=of-the-caller check none zero 'delete of-the-caller'
 exit "$failed"
