@@ -369,18 +369,20 @@ class IgnoreFile(unittest.TestCase):
         self.assertIn("more than 90 days", problems[0])
 
     def test_the_ignore_file_of_the_repo_exempts_busybox_with_a_reason_and_a_short_expiry(self):
-        _, images, problems = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", TODAY)
+        today = datetime.now(timezone.utc).date()
+        _, images, problems = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", today)
         self.assertEqual(problems, [])
         self.assertTrue(images["docker.io/library/busybox"])
         text = (ROOT / "ci/security-gate.trivyignore").read_text(encoding="utf-8")
         expiry = next(l for l in text.splitlines() if "library/busybox" in l).split("exp:")[1].split()[0]
-        self.assertLessEqual((date.fromisoformat(expiry) - TODAY).days, 90)
+        self.assertLessEqual((date.fromisoformat(expiry) - today).days, 90)
 
     def test_the_busybox_exemption_matches_a_digest_reference_of_the_record(self):
         busybox = {"reference": "docker.io/library/busybox@sha256:" + "5" * 64, "digest": "sha256:" + "5" * 64,
                    "digestSource": "registry", "sources": ["rendered", "runtime"],
                    "runtimeDigests": [], "runtimeDiffers": False}
-        _, images, _ = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore", TODAY)
+        _, images, _ = security_gate.load_ignore(ROOT / "ci/security-gate.trivyignore",
+                                                datetime.now(timezone.utc).date())
         out, reasons = decide(record(busybox), scan_of(empty_result(busybox)), baseline=None, exempt=images)
         self.assertEqual(reasons, [])
         self.assertEqual([e["image"] for e in out["scan"]["exemptions"]], ["docker.io/library/busybox"])
