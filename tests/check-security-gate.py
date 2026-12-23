@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -571,6 +571,16 @@ class MakeTarget(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("--no-baseline", res.stdout)
 
+    def test_the_warning_fails_only_for_an_entry_that_expires_within_14_days(self):
+        today = datetime.now(timezone.utc).date()
+        for days, fails in ((14, True), (15, False)):
+            with self.subTest(days=days), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp, "ignore")
+                path.write_text(f"CVE-2026-0001 exp:{today + timedelta(days=days)} reason:x\n", encoding="utf-8")
+                res = self.make("warn-trivyignore", f"TRIVYIGNORE={path}")
+                self.assertEqual(res.returncode != 0, fails, res.stdout + res.stderr)
+                self.assertEqual("::warning::" in res.stdout, fails)
+                self.assertEqual(self.make("check-trivyignore", f"TRIVYIGNORE={path}").returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()

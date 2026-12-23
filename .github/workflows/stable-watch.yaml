@@ -210,6 +210,9 @@ jobs:
           cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
       # Exits 1 while a priority condition is active, so the run is red.
       - run: python3 ci/stable_watch.py sync --state out/state.json --repo "$GITHUB_REPOSITORY"
+      # A red run 14 days before an entry of the ignore file expires and blocks.
+      - run: make warn-trivyignore
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
