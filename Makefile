@@ -180,9 +180,9 @@ commit-messages:
 #   FIRST_PROMOTION  set to 1 when no stable exists yet: the delta is skipped and
 #                    only a KEV finding blocks. Set exactly one of the two;
 #                    with neither, or both, the target fails.
-# warn-trivyignore fails when an entry expires within 14 days. The Stable watch
+# warn-ignore-expiry fails when an entry expires within 14 days. The Stable watch
 # runs it every day, so it is not part of test-commit.
-.PHONY: test-security-gate check-trivyignore warn-trivyignore kev-catalog security-gate
+.PHONY: test-security-gate check-trivyignore warn-ignore-expiry kev-catalog security-gate
 commit-checks: check-trivyignore
 test-scripts: test-security-gate
 TRIVYIGNORE ?= ci/security-gate.trivyignore
@@ -198,7 +198,7 @@ check-trivyignore:
 
 # Checks the file as of 15 days from now: an entry that has expired by then
 # expires within 14 days.
-warn-trivyignore:
+warn-ignore-expiry:
 	@python3 ci/security_gate.py check-ignore $(TRIVYIGNORE) \
 		--now "$$(python3 -c 'from datetime import *; print((datetime.now(timezone.utc) + timedelta(15)).isoformat())')" \
 		|| { echo "::warning::$(TRIVYIGNORE) has an entry that expires within 14 days, or an invalid one. Scan again, then renew it or drop it."; exit 1; }

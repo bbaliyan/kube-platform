@@ -579,7 +579,7 @@ class MakeTarget(unittest.TestCase):
             with self.subTest(days=days), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp, "ignore")
                 path.write_text(f"CVE-2026-0001 exp:{today + timedelta(days=days)} reason:x\n", encoding="utf-8")
-                res = self.make("warn-trivyignore", f"TRIVYIGNORE={path}")
+                res = self.make("warn-ignore-expiry", f"TRIVYIGNORE={path}")
                 self.assertEqual(res.returncode != 0, fails, res.stdout + res.stderr)
                 self.assertEqual("::warning::" in res.stdout, fails)
                 self.assertEqual(self.make("check-trivyignore", f"TRIVYIGNORE={path}").returncode, 0)
