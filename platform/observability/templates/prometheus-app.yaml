@@ -59,6 +59,11 @@ spec:
 
         grafana:
           priorityClassName: platform
+          # The chart names this image by tag only, and the tag of busybox moves.
+          initChownData:
+            image:
+              # renovate-digest: depName=docker.io/library/busybox
+              tag: "1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
           admin:
             existingSecret: grafana-admin
             userKey: admin-user
