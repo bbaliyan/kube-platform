@@ -13,6 +13,19 @@
     "gitlabci",
     "pip-compile"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "An image tag pinned by digest, under a '# renovate-digest: depName=...' line. The annotation of the shared preset captures no digest, so these lines need their own. The value is a tag or image:tag.",
+      "managerFilePatterns": [
+        "/\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate-digest: depName=(?<depName>\\S+)[ \\t]*\\n[ \\t]*[\\w.-]+:[ \\t]*\"?(?:[^\"\\s@]+:)?(?<currentValue>[^\":\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "kubernetes": {
     "description": "Plain, non-templated manifests carrying a container image. Scoped deliberately: everything else under platform/ is a Helm template, which this manager cannot parse.",
     "managerFilePatterns": [

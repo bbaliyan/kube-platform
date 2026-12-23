@@ -37,5 +37,5 @@ clusterAutoscalerVersion: "9.61.0"
 # renovate: datasource=helm depName=aws-cloud-controller-manager registryUrl=https://kubernetes.github.io/cloud-provider-aws
 awsCloudControllerManagerVersion: "0.0.12"
 
-# renovate: datasource=docker depName=registry.k8s.io/provider-aws/cloud-controller-manager
-awsCloudControllerManagerImageTag: "v1.37.0"
+# renovate-digest: depName=registry.k8s.io/provider-aws/cloud-controller-manager
+awsCloudControllerManagerImageTag: "v1.37.0@sha256:af3cbf70e40471e334bacddb7f35bf7ade422bf2f23bc4b47513bea3f3ef1875"
