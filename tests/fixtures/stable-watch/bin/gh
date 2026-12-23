@@ -39,6 +39,8 @@ if group == "label" and verb == "create":
 elif group == "issue" and verb == "list":
     wanted = opt("--label")
     items = [i for i in state["issues"] if wanted is None or wanted in i["labels"]]
+    if "--search" in args:
+        sys.exit("stand-in gh: unsupported --search")
     print(json.dumps([{k: i[k] for k in ("number", "title", "state", "body", "author")} for i in items]))
 elif group == "issue" and verb == "create":
     missing = [l for l in opt("--label", True) if l not in state["labels"]]

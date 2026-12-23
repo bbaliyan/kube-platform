@@ -427,6 +427,20 @@ class Sync(unittest.TestCase):
         title = watch.KINDS[kind][0]
         return [i for i in self.issues() if i["title"] == title]
 
+    def test_two_runs_update_one_issue_of_every_kind(self):
+        def run(detail):
+            self.sync({"priority": [], "conditions": {
+                kind: {"state": "active", "immediate": True, "body": [watch.marker(kind), detail]}
+                for kind in watch.KINDS}})
+
+        run("first")
+        run("second")
+        for kind in watch.KINDS:
+            with self.subTest(kind=kind):
+                issues = self.by_kind(kind)
+                self.assertEqual(len(issues), 1)
+                self.assertIn("second", issues[0]["body"])
+
     def test_the_rolling_issue_is_updated_not_duplicated(self):
         record = make_record()
         self.assertEqual(self.sync(evaluate(record, scan=scan_of(record, {D1: [finding("CVE-2026-0001")]}))), 0)

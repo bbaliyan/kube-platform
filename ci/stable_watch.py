@@ -659,7 +659,7 @@ class Tracker:
         return True
 
     def existing(self):
-        out = self.call("issue", "list", "--search", "stable in:title", "--state", "all", "--limit", "1000",
+        out = self.call("issue", "list", "--label", LABEL, "--state", "all", "--limit", "1000",
                         "--json", "number,title,state,body,author")
         if out is None:
             return None
