@@ -23,6 +23,9 @@ tmp="$(mktemp -d)"
 # Its own kubeconfig, so no kubectl call here can reach another cluster.
 export KUBECONFIG="$tmp/kubeconfig"
 kind_bin="${KIND:-$tmp/kind}"
+# Its own name, so create, load, export and delete can reach no other kind cluster.
+export KIND_CLUSTER_NAME=kube-platform-e2e
+port_forward=
 
 report_state() {
   kubectl get applications -n argocd || true
@@ -33,6 +36,7 @@ report_state() {
 
 cleanup() {
   status=$?
+  [ -z "$port_forward" ] || kill "$port_forward" 2>/dev/null || true
   [ "$status" -eq 0 ] || report_state
   [ "${KEEP_CLUSTER:-0}" = 1 ] || "$kind_bin" delete cluster >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -111,15 +115,12 @@ python3 ci/e2e/application_health.py
 # No client image: curl signs the S3 requests itself, so the candidate adds no image to scan.
 kubectl -n rustfs port-forward service/rustfs 19000:9000 >/dev/null &
 port_forward=$!
-trap 'kill "$port_forward" 2>/dev/null || true; cleanup' EXIT
 rustfs_key="$(kubectl -n rustfs get secret rustfs-credentials -o jsonpath='{.data.RUSTFS_ACCESS_KEY}' | base64 -d)"
 rustfs_secret="$(kubectl -n rustfs get secret rustfs-credentials -o jsonpath='{.data.RUSTFS_SECRET_KEY}' | base64 -d)"
 s3() { curl -sSf --retry 10 --retry-all-errors --retry-connrefused --user "$rustfs_key:$rustfs_secret" --aws-sigv4 aws:amz:us-east-1:s3 "$@"; }
 s3 -X PUT http://localhost:19000/e2e-smoke
 s3 -X PUT --data "hello rustfs" http://localhost:19000/e2e-smoke/hello
 test "$(s3 http://localhost:19000/e2e-smoke/hello)" = "hello rustfs"
-kill "$port_forward"
-trap cleanup EXIT
 
 # Cilium's load balancer, Traefik serving the platform's wildcard certificate
 # (trusted through the platform CA, which signed it: the install is fresh, so
