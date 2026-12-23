@@ -599,8 +599,10 @@ and the digest lookups of `ci/promotion_record.py`.
 
 Every issue has the label `stable-watch`. A priority issue also has the label
 `priority`. Each has a hidden marker in its first line. The workflow finds its
-issues by title, marker, label and author (the Actions bot). An issue of
-someone else with the same title is not touched.
+issues by the label `stable-watch`, the author (the Actions bot) and the exact
+title. An issue of someone else with the same title is not touched. If more than
+one issue of a condition is open, the workflow keeps the oldest one. It closes
+the others as duplicates.
 
 | Issue | Opens when | Closes when |
 |---|---|---|
