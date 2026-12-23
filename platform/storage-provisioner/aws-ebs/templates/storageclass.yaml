@@ -1,0 +1,38 @@
+{{- /*
+The cluster's default class. It is a template of this chart because the
+upstream storageClasses value cannot hold the id of the cluster.
+
+No other backend's default-class annotation is demoted: no consumer pairs
+another storage provisioner with aws-ebs on the same cluster. If one ever
+does, arbitrate the default in bootstrap/, across every backend, rather
+than having this chart reach into another one's StorageClass by name.
+*/ -}}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ebs-gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+    {{- if .Values.clusterId }}
+    # Parameters are immutable, so a class made before the cluster had an id must be made
+    # again. Volumes do not depend on the class object.
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
+    {{- end }}
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+# Without this, growing a PVC on this class is rejected by admission,
+# not by the CSI driver, so it fails at apply time with no way forward
+# short of recreating the claim. Unlike parameters, reclaimPolicy and
+# volumeBindingMode it is mutable, so it applies to the live class and
+# the volumes already bound to it.
+allowVolumeExpansion: true
+parameters:
+  type: gp3
+  encrypted: "true"
+  {{- with .Values.clusterId }}
+  # Marks each volume of this class for deletion when kube-compute destroys the cluster.
+  # AWS does not know the reclaim policy of a volume, so only a class with reclaimPolicy
+  # Delete may carry this tag.
+  tagSpecification_1: {{ printf "kube-compute.io/delete-with-cluster=%s" . | quote }}
+  {{- end }}

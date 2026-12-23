@@ -41,14 +41,14 @@ JOBS ?= $(shell read -r quota period </sys/fs/cgroup/cpu.max 2>/dev/null && [ "$
 	&& echo $$(( (quota + period - 1) / period )) || nproc)
 
 .PHONY: test-commit test-fast test-integration hooks lint-scripts lint-yaml \
-	lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log dropped-metrics secrets commit-messages diff-comment promotion-record \
+	lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log ebs-delete-tag dropped-metrics secrets commit-messages diff-comment promotion-record \
 	commit-checks clean-out $(TEST_SCRIPTS:%=run/%) $(CLUSTERS:%=render/%) $(CLUSTERS:%=app-finalizers/%) $(CLUSTERS:%=schemas/%) $(CLUSTERS:%=node-exporter/%) \
 	$(CLUSTERS:%=traefik-access-log/%)
 
 test-commit:
 	$(MAKE) --jobs=$(JOBS) --output-sync=target --no-print-directory commit-checks
 
-commit-checks: test-fast lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log dropped-metrics commit-messages boot-renders-check
+commit-checks: test-fast lint-pipelines lint-renovate test-scripts render app-finalizers schemas node-exporter traefik-access-log ebs-delete-tag dropped-metrics commit-messages boot-renders-check
 
 test-fast: lint-scripts lint-yaml secrets
 
@@ -106,6 +106,15 @@ node-exporter: $(CLUSTERS:%=node-exporter/%)
 $(CLUSTERS:%=node-exporter/%): node-exporter/%: render/%
 	grep -A1 '^ *tolerations:' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml | grep -q 'operator: Exists'
 	$(if $(filter $*,$(NODE_EXPORTER_SELINUX_OFF)), 		! grep -q 'seLinuxOptions' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml, 		grep -A1 'seLinuxOptions:' out/head/$*/prometheus/DaemonSet_apps_prometheus_prometheus-prometheus-node-exporter.yaml | grep -q 'type: node_exporter.process')
+
+# kube-compute deletes a volume on destroy when it carries this tag, so the class has it
+# only when the cluster passes its id. The aws example passes one, aws-pod-identity does not.
+EBS_CLASS = storage-provisioner-ebs/StorageClass_storage.k8s.io_ebs-gp3.yaml
+ebs-delete-tag: render/aws render/aws-pod-identity
+	grep -q '^reclaimPolicy: Delete$$' out/head/aws/$(EBS_CLASS)
+	grep -q 'tagSpecification_1: kube-compute.io/delete-with-cluster=11111111-1111-1111-1111-111111111111$$' out/head/aws/$(EBS_CLASS)
+	grep -q 'sync-options: Force=true,Replace=true$$' out/head/aws/$(EBS_CLASS)
+	! grep -qE 'delete-with-cluster|sync-options' out/head/aws-pod-identity/$(EBS_CLASS)
 
 # The Traefik access log is on in every example cluster except azure-acme,
 # which turns it off. When it is on, headers and query parameters are dropped.

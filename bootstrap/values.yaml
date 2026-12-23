@@ -7,6 +7,7 @@ platformRepoURL: ""
 platformRevision: stable
 certMode: selfsigned
 clusterName: ""                 # raw cluster identifier — used to tag dynamically-provisioned storage
+clusterId: ""                   # unique id of the cluster, set by kube-compute on AWS: ebs-gp3 volumes carry it in the tag kube-compute.io/delete-with-cluster, which allows kube-compute to delete them on destroy. Empty sets no tag
 clusterAutoscalerEnabled: false # deploy cluster-autoscaler — off by default; opt in per-cluster
 clusterAutoscalerCloudProvider: aws # aws is the only provider: EC2 Auto Scaling groups tagged for clusterName, plus the cloud controller manager that deletes nodes of terminated instances
 clusterAutoscalerCoresTotal: ""  # <min>:<max> vCPUs across every node in the cluster; empty leaves the autoscaler's default
