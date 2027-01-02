@@ -20,7 +20,7 @@ to already be there.
 | Trusting an internal CA | trust-manager, distributing your CA to every namespace | `trustedCaPemB64` |
 | Secrets | External Secrets, reading Vault, AWS SSM or Azure Key Vault | store: `secretStoreType` |
 | Private git repos | Argo CD repo credentials from that store; trust for a git server with an internal CA | `secretStoreType`; `trustedCaPemB64` + `argocdTlsCertHostname` |
-| Storage | AWS EBS, democratic-csi (TrueNAS iSCSI/NFS), local-path, Longhorn (not tested on a real cluster, see its [values](platform/storage-provisioner/longhorn/values.yaml)) | `storageProvisioners` |
+| Storage | AWS EBS, democratic-csi (TrueNAS iSCSI/NFS), Proxmox VE disks (see "Proxmox storage"), local-path, Longhorn (not tested on a real cluster, see its [values](platform/storage-provisioner/longhorn/values.yaml)) | `storageProvisioners` |
 | S3-compatible object storage | RustFS, one replica on one block volume | `rustfsEnabled` |
 | Single sign-on (OIDC) with declared users | Keycloak and its Postgres | `keycloak.enabled` |
 | Metrics, dashboards, alerts | Prometheus, Grafana, Alertmanager | always |
@@ -132,6 +132,302 @@ storage host, back it up there:
 
 A snapshot is crash-consistent: it holds the volume as it was at one moment,
 like a power cut. Verify a restore before you rely on it.
+
+## Proxmox storage
+
+The `proxmox-csi` storage provisioner makes each volume as a disk on a Proxmox VE
+storage and attaches it to the VM of the node that runs the pod. It is the
+[Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin),
+installed in `kube-system`. A cluster gets it only with a `storageProvisioners`
+entry. It makes only the StorageClasses that the entry names.
+
+The examples use these made-up names. Replace them with your own.
+
+| Name | Meaning |
+|---|---|
+| `pve-lab` | Region: a name for the Proxmox cluster |
+| `pve1` | Proxmox node that runs the VMs |
+| `k8s-app`, `k8s-media` | Proxmox storage IDs, and the StorageClasses on them |
+| `cluster-a` | Kubernetes cluster, and the Proxmox pool of its VMs |
+
+### Order
+
+The platform installs its later components only after this Application is
+Healthy. Without the node labels it waits. Without the Secret it fails, see
+"Create the Secret".
+
+1. Before `tofu apply`: prepare Proxmox VE, add the entry and the override file
+   for the disks, and give the cluster the Secret and the node labels. With
+   kube-compute, create the pool first and set `pool_id`, which puts each VM in
+   it.
+2. `tofu apply`.
+3. After it: label the nodes that have no labels, and check.
+
+### 1. Prepare Proxmox VE
+
+- The plugin needs a Proxmox cluster. Make a cluster of one node with
+  `pvecm create pve-lab`.
+- Never give a VM the ID 9999. All disks are named `vm-9999-...`, so Proxmox
+  takes that VM as their owner, and destroying it can delete every volume.
+- Each VM needs the SCSI controller `VirtIO SCSI single` or `VirtIO SCSI`.
+- The name of each VM must begin with the Kubernetes node name. It is usually
+  the same name.
+- Make one storage for each class. Do not use a storage that holds the disks of
+  other VMs: the token below can delete every disk on it.
+
+Run these commands one time on a Proxmox node. `tank` is a ZFS pool. `101,102`
+are the VMs of the cluster: leave out the `pveum pool modify` line if the tool
+that makes the VMs sets their pool.
+
+```sh
+zfs create tank/k8s-app
+zfs create tank/k8s-media
+pvesm add zfspool k8s-app --pool tank/k8s-app --content images --sparse 1
+pvesm add zfspool k8s-media --pool tank/k8s-media --content images --sparse 1
+pveum role add K8SCSI --privs "VM.Audit VM.Config.Disk Datastore.Allocate Datastore.AllocateSpace Datastore.Audit"
+pveum user add cluster-a-csi@pve
+pveum user token add cluster-a-csi@pve csi --privsep 1
+pveum pool add cluster-a
+pveum pool modify cluster-a --vms 101,102
+for path in /pool/cluster-a /storage/k8s-app /storage/k8s-media; do
+  pveum acl modify "$path" --users cluster-a-csi@pve --roles K8SCSI
+  pveum acl modify "$path" --tokens 'cluster-a-csi@pve!csi' --roles K8SCSI
+done
+```
+
+Without `--sparse 1`, each claim reserves its full size on the pool.
+
+The token command shows the token secret one time. No right on `/` is needed.
+Proxmox checks only `/storage/<storage>` when the plugin makes a disk, although
+the disk name `vm-9999-pvc-...` names a VM that does not exist.
+
+Proxmox removes a destroyed VM from its pool. After you rebuild a VM, add it
+again, or let the tool that makes the VM set the pool.
+
+Terraform and OpenTofu must ignore the disks of these VMs. Without this line, an
+apply detaches the volumes from the VM. Proxmox keeps the data of a detached
+disk, but a running pod loses its disk:
+
+```hcl
+lifecycle {
+  ignore_changes = [disk]
+}
+```
+
+kube-compute declares the VM inside its module. Generate an override file, such
+as `disk_override.tf`, in the directory of the module `proxmox-control-plane`
+(resource `control_plane`) and of `proxmox-node-pool` (resource `worker`), for
+example with a Terragrunt `generate` block. It replaces the whole list, so repeat
+the entries of the module. Compare them at each upgrade of kube-compute:
+
+```hcl
+resource "proxmox_virtual_environment_vm" "control_plane" {
+  lifecycle {
+    ignore_changes = [
+      clone,
+      initialization[0].user_data_file_id,
+      initialization[0].vendor_data_file_id,
+      initialization[0].network_data_file_id,
+      disk,
+    ]
+  }
+}
+```
+
+Terraform then also ignores later changes to the OS disk, such as its size.
+
+### 2. Label the nodes
+
+Each node needs two labels before the plugin can start. With kube-compute, set
+them in `extra_node_labels` (for control-plane nodes from
+[kube-compute#177](https://github.com/bbaliyan/kube-compute/pull/177)). With
+RKE2, set them with `node-label` in `config.yaml`, which applies when the node
+first registers. On a running node, use `kubectl label node`.
+
+| Label | Value |
+|---|---|
+| `topology.kubernetes.io/region` | The `region` of the Secret, for example `pve-lab` |
+| `topology.kubernetes.io/zone` | The Proxmox node that runs the VM, for example `pve1`, in the same case |
+
+If you change a label later, restart the DaemonSet
+`proxmox-csi-plugin-node-spc`.
+
+The plugin finds the VM of a node by its name and its SMBIOS UUID. You can name
+the VM instead with the node annotation `proxmox.sinextra.dev/instance-id: "101"`.
+
+### 3. Create the Secret
+
+The Secret `proxmox-csi-config` in `kube-system` holds the key `config.yaml`.
+The token is never a value of the platform, and the chart refuses one.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: proxmox-csi-config
+  namespace: kube-system
+stringData:
+  config.yaml: |
+    clusters:
+      - url: https://pve1.example.com:8006/api2/json
+        insecure: false
+        token_id: "cluster-a-csi@pve!csi"
+        token_secret: "<token secret>"
+        region: pve-lab
+```
+
+The controller reads the Secret only when it starts. After you change it, run
+`kubectl -n kube-system rollout restart deploy/proxmox-csi-plugin-controller`.
+
+Have the Secret there from the first boot. Without it the controller is Degraded
+after 10 minutes and the sync of the `platform` Application fails. Argo CD stops
+retrying a few minutes later, and the later components are not installed, even
+after the Secret exists. With kube-compute, put the Secret in
+`extra_server_manifests`, a manifest that RKE2 applies itself. The token is then
+in the Terraform state and in the first-boot file of the server, so encrypt the
+state.
+
+Do not fill this Secret from a secret store that the platform itself creates.
+
+If the sync has failed, create the Secret and then start the sync again:
+
+```sh
+kubectl -n argocd patch application platform --type merge \
+  -p '{"operation":{"sync":{"syncOptions":["CreateNamespace=true"]}}}'
+```
+
+Proxmox uses a self-signed certificate by default. In a lab, `insecure: true`
+skips the check. The token then goes over a connection that nothing verifies.
+The better way is to give the controller the CA: put `/etc/pve/pve-root-ca.pem`
+in a ConfigMap `proxmox-ca` in `kube-system`, add
+`ca_file: /etc/pve-ca/pve-root-ca.pem` to the cluster above, use a name from the
+certificate in `url`, and add this to the entry:
+
+```yaml
+proxmox-csi-plugin:
+  extraVolumes:
+    - name: proxmox-ca
+      configMap: {name: proxmox-ca}
+  extraVolumeMounts:
+    - {name: proxmox-ca, mountPath: /etc/pve-ca, readOnly: true}
+```
+
+### 4. Add the entry
+
+```yaml
+storageProvisioners:
+  - name: proxmox
+    type: proxmox-csi
+    # Only while the platform branch of the cluster does not have the chart.
+    # Remove it once `stable` has the chart:
+    # revision: <commit of main>
+    helmValues:
+      proxmox-csi-plugin:
+        storageClass:
+          - name: k8s-app
+            storage: k8s-app
+            fstype: ext4
+            cache: none
+            ssd: true
+            annotations:
+              storageclass.kubernetes.io/is-default-class: "true"
+          - name: k8s-media
+            storage: k8s-media
+            fstype: ext4
+            cache: none
+            extraParameters:
+              discard: "on"
+```
+
+| Key of a class | Meaning |
+|---|---|
+| `storage` | Proxmox storage ID. Required. |
+| `fstype` | `ext4` (default) or `xfs`. |
+| `cache` | Disk cache of QEMU. `none` suits ZFS, which has its own cache. |
+| `ssd` | `true` for a storage on SSD: the disk shows as an SSD and passes discard. |
+| `extraParameters.discard` | `"on"` lets a thin storage without `ssd` get deleted blocks back. |
+| `reclaimPolicy` | `Delete` (default) or `Retain`. |
+
+Deleted blocks return to the storage only when `fstrim` runs: the plugin runs it
+when it unmounts a volume, or run it on the node.
+
+Each class binds a volume when a pod uses it (`WaitForFirstConsumer`) and allows
+expansion. Make at most one class the default, and do not also run `local-path`
+with its default class. One cluster takes one `proxmox-csi` entry.
+
+Kubernetes does not change the parameters of a StorageClass. To change one,
+delete the class, and Argo CD makes it again. Argo CD does not delete a class
+that you remove from the entry. Existing volumes stay as they are.
+
+**With `Delete`, deleting the claim deletes the disk and its data.** `Retain`
+keeps the volume and the disk until you remove them yourself.
+
+### 5. Check it
+
+```sh
+kubectl -n kube-system get pods -l app.kubernetes.io/name=proxmox-csi-plugin
+kubectl get storageclass
+kubectl get csinode -o jsonpath='{.items[*].spec.drivers[*].name}'
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: proxmox-test, namespace: default}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: k8s-app
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: proxmox-test, namespace: default}
+spec:
+  restartPolicy: Never
+  containers:
+    - name: write
+      image: docker.io/library/busybox:1.38.0
+      command: [sh, -c, "echo ok > /data/test && cat /data/test"]
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: proxmox-test}
+EOF
+kubectl -n default wait --for=jsonpath='{.status.phase}'=Succeeded pod/proxmox-test --timeout=5m
+kubectl -n default delete pod/proxmox-test pvc/proxmox-test
+```
+
+After the last command, the disk must be gone from the storage.
+
+| Sign | Cause |
+|---|---|
+| Controller pod in `ContainerCreating` | The Secret is missing. |
+| Node pod in `CrashLoopBackOff`, log names the region | The node has no labels. |
+| Claim pending, event says not enough free storage | The controller cannot read the storage: look at its log for the URL, token, ACL or region. |
+
+### Limits
+
+- A disk on local storage, for example `zfspool`, stays on one Proxmox node.
+  Its pod can run only on VMs there.
+- A volume is `ReadWriteOnce`. The platform installs no snapshots: Proxmox
+  allows the copy call they need only to `root@pam`.
+- A node takes 24 volumes. The node label
+  `csi.proxmox.sinextra.dev/max-volume-attachments` changes it, up to 30. The
+  SCSI slots are shared with the other disks of the VM.
+- A volume grows only while a pod uses it.
+- The platform does not back up volumes. A backup of the VM leaves them out.
+- Two Kubernetes clusters can use one Proxmox storage, each with its own user and
+  token: disk names are unique. They are not isolated. Each token can delete
+  every disk of that storage. Use one storage for each cluster to prevent it.
+- Destroying a cluster leaves its disks on the storage.
+
+### SELinux
+
+The plugin container is privileged. On a node with SELinux enforcing, its two
+sidecars cannot use its sockets as `container_t`, and the upstream chart has no
+value for that. So this chart runs them as `spc_t` in the DaemonSet
+`proxmox-csi-plugin-node-spc`. The upstream DaemonSet
+`proxmox-csi-plugin-node` stays with no pods. RKE2 needs `selinux: true`, as on
+every enforcing node, so that it labels the volumes for the pods. No SELinux
+setting of the plugin is needed.
 
 ## Sign-in with Keycloak
 

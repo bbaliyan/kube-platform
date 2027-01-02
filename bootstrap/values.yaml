@@ -20,7 +20,7 @@ extraTags: {}                    # arbitrary tags forwarded from node-aws's extr
 # via platform_helm_values_object per-cluster; empty list deploys none.
 #   - name: iscsi-bulk          # Application name suffix — pick something that
 #                                # describes the backend, not an ordinal
-#     type: democratic-csi      # aws-ebs | democratic-csi | longhorn | local-path
+#     type: democratic-csi      # aws-ebs | democratic-csi | longhorn | local-path | proxmox-csi
 #     repoURL: ""                # defaults to platformRepoURL when empty
 #     revision: ""               # defaults to platformRevision when empty
 #     helmValues: {}             # backend-specific values (driver connection

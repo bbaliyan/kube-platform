@@ -1,0 +1,9 @@
+apiVersion: v2
+name: proxmox-csi
+description: Proxmox CSI plugin (sergelogvinov/proxmox-csi-plugin). Each volume is a disk on a Proxmox VE storage, attached to the node's VM.
+type: application
+version: 0.1.0
+dependencies:
+  - name: proxmox-csi-plugin
+    repository: oci://ghcr.io/sergelogvinov/charts
+    version: "0.5.19"

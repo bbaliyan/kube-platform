@@ -33,7 +33,8 @@ export REQUIRE_SIGNOFF := 0
 
 CLUSTERS     := $(basename $(notdir $(wildcard ci/clusters/*.yaml ci/clusters/*.yml)))
 TEST_SCRIPTS := tests/preload-images.sh tests/e2e-exit-status.sh tests/check-imds-guard.sh tests/check-pod-identity.sh \
-	tests/check-observability-values.sh tests/check-promotion-record.py tests/check-manifest-risk.py
+	tests/check-observability-values.sh tests/check-promotion-record.py tests/check-manifest-risk.py \
+	tests/check-proxmox-csi.py
 
 # nproc ignores the CPU quota of a container (docker run --cpus), so read the
 # cgroup quota first. More jobs than CPUs only adds memory, not speed.

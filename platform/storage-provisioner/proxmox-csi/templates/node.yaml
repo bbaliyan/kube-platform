@@ -1,0 +1,38 @@
+{{- /*
+The node DaemonSet of the upstream chart, with one change that the chart has no
+value for. On a node with SELinux enforcing, the registrar and the liveness
+probe cannot use the sockets under /var/lib/kubelet as container_t, so they run
+as spc_t, the type of the privileged plugin container next to them. Without
+SELinux the type is ignored. The upstream DaemonSet stays, selected to no node
+(values.yaml).
+Remove this file, and node.nodeSelector in values.yaml, when the upstream chart
+can set the securityContext of these two containers.
+*/ -}}
+{{- $upstream := index .Values "proxmox-csi-plugin" }}
+{{- if ne (toJson $upstream.node.nodeSelector) (toJson (dict "kube-platform/replaced-by" "node-spc")) }}
+{{- fail "do not set proxmox-csi-plugin.node.nodeSelector: use the top-level nodeSelector" }}
+{{- end }}
+{{- $path := printf "%s/charts/proxmox-csi-plugin/templates/node-deployment.yaml" (trimSuffix "/templates" .Template.BasePath) }}
+{{- $ds := include $path (index .Subcharts "proxmox-csi-plugin") | fromYaml }}
+{{- if ne (toString $ds.kind) "DaemonSet" }}
+{{- fail (printf "the upstream node template no longer renders one DaemonSet: %v" $ds) }}
+{{- end }}
+{{- $_ := set $ds.metadata "name" (printf "%s-spc" $ds.metadata.name) }}
+{{- $_ := set $ds.spec.selector.matchLabels "app.kubernetes.io/component" "node-spc" }}
+{{- $_ := set $ds.spec.template.metadata.labels "app.kubernetes.io/component" "node-spc" }}
+{{- $pod := $ds.spec.template.spec }}
+{{- $_ := set $pod "nodeSelector" .Values.nodeSelector }}
+{{- if not .Values.nodeSelector }}
+{{- $_ := unset $pod "nodeSelector" }}
+{{- end }}
+{{- $changed := 0 }}
+{{- range $pod.containers }}
+{{- if has .name (list "csi-node-driver-registrar" "liveness-probe") }}
+{{- $_ := set .securityContext "seLinuxOptions" (dict "type" "spc_t") }}
+{{- $changed = add1 $changed }}
+{{- end }}
+{{- end }}
+{{- if ne (int $changed) 2 }}
+{{- fail "the upstream node sidecars were renamed: fix the list in templates/node.yaml" }}
+{{- end }}
+{{ toYaml $ds }}

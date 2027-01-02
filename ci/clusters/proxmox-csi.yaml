@@ -1,0 +1,58 @@
+# A one-node cluster on Proxmox VE with its volumes on Proxmox storage: the
+# Proxmox CSI plugin is the only storage provisioner, with one default class and
+# one more. See "Proxmox storage" in the README. tests/check-proxmox-csi.py
+# reads the render of this file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/bbaliyan/kube-platform.git
+      targetRevision: stable
+      path: bootstrap
+      helm:
+        valueFiles:
+          - $values/platform/platform-versions/values.yaml
+        parameters:
+          - name: platformRepoURL
+            value: "https://github.com/bbaliyan/kube-platform.git"
+          - name: platformRevision
+            value: "stable"
+          - name: certMode
+            value: "selfsigned"
+          - name: clusterName
+            value: "cluster-2"
+          - name: clusterFqdnSuffix
+            value: "cluster-2.lan"
+          - name: trustedCaPemB64
+            value: ""
+        valuesObject:
+          storageProvisioners:
+            - name: proxmox
+              type: proxmox-csi
+              helmValues:
+                proxmox-csi-plugin:
+                  storageClass:
+                    - name: k8s-app
+                      storage: k8s-app
+                      cache: none
+                      ssd: true
+                      annotations:
+                        storageclass.kubernetes.io/is-default-class: "true"
+                    - name: k8s-media
+                      storage: k8s-media
+                      cache: none
+                      extraParameters:
+                        discard: "on"
+    - repoURL: https://github.com/bbaliyan/kube-platform.git
+      targetRevision: stable
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["CreateNamespace=true"]
