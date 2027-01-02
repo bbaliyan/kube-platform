@@ -1,0 +1,14 @@
+{{- /* Values that this chart refuses. */ -}}
+{{- $upstream := index .Values "proxmox-csi-plugin" }}
+{{- if $upstream.config.clusters }}
+{{- fail "proxmox-csi-plugin.config.clusters would put the API token in Git and in the Application: put the config in the Secret named by existingConfigSecret" }}
+{{- end }}
+{{- $defaults := list }}
+{{- range $upstream.storageClass }}
+{{- if eq (toString (index (.annotations | default dict) "storageclass.kubernetes.io/is-default-class")) "true" }}
+{{- $defaults = append $defaults .name }}
+{{- end }}
+{{- end }}
+{{- if gt (len $defaults) 1 }}
+{{- fail (printf "only one StorageClass can be the default, not %s" (join " and " $defaults)) }}
+{{- end }}

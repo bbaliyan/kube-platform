@@ -36,7 +36,8 @@
     - dexidp/
     - external-secrets/
     - headlamp-k8s/
-  reason: Organisations of the democratic-csi, Dex, External Secrets and Headlamp projects.
+    - sergelogvinov/
+  reason: Organisations of the democratic-csi, Dex, External Secrets, Headlamp and Proxmox CSI (sergelogvinov) projects.
 - registry: registry.k8s.io
   reason: The registry of the Kubernetes project. Only the project can push to it.
 - registry: public.ecr.aws

@@ -1,0 +1,103 @@
+# The Proxmox CSI plugin. It makes no StorageClass until the cluster names its
+# storages, in helmValues of its storageProvisioners entry. See "Proxmox
+# storage" in the README for the entry, the Secret, the node labels and the
+# Proxmox role.
+#
+# Keys of the upstream chart are under "proxmox-csi-plugin", the name of the
+# dependency. The Proxmox API token is never a value: the controller reads it
+# from a Secret that the cluster makes itself.
+
+# Node labels of the node plugin. Empty runs it on every node.
+nodeSelector: {}
+
+proxmox-csi-plugin:
+  fullnameOverride: proxmox-csi-plugin
+  # One Secret in kube-system, key config.yaml. The controller waits for it.
+  existingConfigSecret: proxmox-csi-config
+  existingConfigSecretKey: config.yaml
+  # Classes come from the cluster, for example
+  #   - {name: k8s-app, storage: <Proxmox storage ID>}
+  storageClass: []
+  # One controller, as the clusters with this storage can have one node.
+  replicaCount: 1
+
+  # Every image is pinned here. Renovate proposes each upgrade. The integration
+  # tier has no Proxmox to run this against, so CI only renders and validates it.
+  controller:
+    plugin:
+      image:
+        repository: ghcr.io/sergelogvinov/proxmox-csi-controller
+        # renovate-digest: depName=ghcr.io/sergelogvinov/proxmox-csi-controller
+        tag: v0.23.0@sha256:11dcf6c087015b3df5db17fe47bd7a6e499a15471cdbbfdfd53ab52dab83399b
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+    attacher:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-attacher
+        # renovate-digest: depName=registry.k8s.io/sig-storage/csi-attacher
+        tag: v4.13.1@sha256:b398d0f5a30202b5261412023b24057bc5a493d8b2b5dad25ebf5c89966e1559
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+    provisioner:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-provisioner
+        # renovate-digest: depName=registry.k8s.io/sig-storage/csi-provisioner
+        tag: v6.4.1@sha256:9e76a2c599ffd7a66f08feeb62ddec61e3545eaa442f8f8f6a495569c0b06829
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+    resizer:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-resizer
+        # renovate-digest: depName=registry.k8s.io/sig-storage/csi-resizer
+        tag: v2.3.1@sha256:d5b040c2f6ffb25127169feeb845aaf1fa3279e510d71fbebe386b5becc625cc
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+    # Off by default, and Proxmox allows the copy call it needs only to
+    # root@pam. Pinned so enabling it doesn't bring in an untracked tag.
+    snapshotter:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-snapshotter
+        # renovate-digest: depName=registry.k8s.io/sig-storage/csi-snapshotter
+        tag: v8.7.1@sha256:b534b99edb61a5f95e297da8e2a133d36e27ad098e2f643393986e86f093d425
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}
+
+  livenessprobe:
+    image:
+      repository: registry.k8s.io/sig-storage/livenessprobe
+      # renovate-digest: depName=registry.k8s.io/sig-storage/livenessprobe
+      tag: v2.19.0@sha256:06da0d5b8908072f2e4522692aee8dc119fba7247a9658497e1153992cd777e9
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 128Mi}
+
+  node:
+    # The upstream DaemonSet runs on no node. templates/node.yaml renders the
+    # one that runs, with the SELinux type its sidecars need. Do not change this.
+    nodeSelector:
+      kube-platform/replaced-by: node-spc
+    # The disk of a pod must be mounted on whichever node the pod is on.
+    tolerations:
+      - operator: Exists
+    plugin:
+      image:
+        repository: ghcr.io/sergelogvinov/proxmox-csi-node
+        # renovate-digest: depName=ghcr.io/sergelogvinov/proxmox-csi-node
+        tag: v0.23.0@sha256:923d079346c411c8f6f64225941638be45a59f61071df9dffadebf97b728fb1b
+      # Formatting a large disk runs in this container.
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 512Mi}
+    driverRegistrar:
+      image:
+        repository: registry.k8s.io/sig-storage/csi-node-driver-registrar
+        # renovate-digest: depName=registry.k8s.io/sig-storage/csi-node-driver-registrar
+        tag: v2.18.0@sha256:b7fefd08651f00ac4df1a196ed4c621c2451fbb899297fe9fad9e36c667af0c0
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {cpu: 100m, memory: 128Mi}

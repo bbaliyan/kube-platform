@@ -66,6 +66,8 @@
         "external-dns",
         "rancher/rke2",
         "/democratic-csi/",
+        "/proxmox-csi/",
+        "registry.k8s.io/sig-storage/livenessprobe",
         "/^registry\\.k8s\\.io\\/sig-storage\\/csi-/",
         "/cloud-controller-manager$/",
         "cluster-autoscaler",
